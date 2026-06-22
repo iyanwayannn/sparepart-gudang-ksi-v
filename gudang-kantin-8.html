@@ -1,0 +1,2516 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gudang Kantin V1</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<style>
+:root {
+  --bg: #0f1117; --surface: #1a1d27; --surface2: #222637;
+  --border: #2e3349; --accent: #f59e0b; --accent2: #10b981;
+  --warn: #f7a84f; --danger: #f75f5f; --text: #e8eaf6;
+  --muted: #7c82a3; --radius: 10px; --font: 'Segoe UI', system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; min-height: 100vh; }
+
+/* LOGIN */
+.login-overlay {
+  display: flex; position: fixed; inset: 0;
+  background: rgba(10,12,20,.97); z-index: 500;
+  align-items: center; justify-content: center;
+}
+.login-box {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; padding: 36px 30px; width: 90%; max-width: 380px; text-align: center;
+}
+.login-box .logo { font-size: 48px; margin-bottom: 8px; }
+.login-box h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+.login-box p { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+.login-error { color: var(--danger); font-size: 12px; margin-top: 6px; display: none; }
+
+/* TOPBAR */
+.topbar {
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 0 20px; display: flex; align-items: center; gap: 12px;
+  height: 54px; position: sticky; top: 0; z-index: 100;
+}
+.topbar .logo { font-weight: 700; font-size: 16px; color: var(--accent); letter-spacing: 1px; white-space: nowrap; }
+.topbar .logo span { color: var(--accent2); }
+.nav-tabs { display: flex; gap: 2px; overflow-x: auto; flex: 1; }
+.nav-tabs::-webkit-scrollbar { height: 0; }
+.nav-tab {
+  padding: 8px 14px; border-radius: 7px; cursor: pointer;
+  color: var(--muted); font-size: 13px; font-weight: 500;
+  white-space: nowrap; transition: all .15s; border: none; background: none;
+}
+.nav-tab:hover { background: var(--surface2); color: var(--text); }
+.nav-tab.active { background: var(--accent); color: #111; }
+
+/* INFO BAR */
+.info-bar {
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 6px 20px; display: flex; align-items: center; gap: 10px;
+  font-size: 12px; color: var(--muted); flex-wrap: wrap;
+}
+.info-bar .sync { color: var(--accent2); font-weight: 600; }
+
+/* PAGES */
+.page { display: none; padding: 20px; max-width: 1400px; margin: 0 auto; }
+.page.active { display: block; }
+.page-header { margin-bottom: 18px; }
+.page-header h2 { font-size: 18px; font-weight: 700; }
+.page-header p { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+/* CARDS */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+.card-title { font-size: 15px; font-weight: 600; margin-bottom: 14px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+.card-title .icon { width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+
+/* STATS */
+.stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.stat-card .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+.stat-card .value { font-size: 20px; font-weight: 700; margin-top: 4px; }
+.stat-card.yellow .value { color: var(--accent); }
+.stat-card.green .value { color: var(--accent2); }
+.stat-card.warn .value { color: var(--warn); }
+.stat-card.red .value { color: var(--danger); }
+
+/* FORMS */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.form-group { display: flex; flex-direction: column; gap: 5px; }
+.form-group label { font-size: 12px; color: var(--muted); font-weight: 500; }
+input, select, textarea {
+  background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text); border-radius: 7px; padding: 8px 10px;
+  font-size: 13px; font-family: var(--font); outline: none; width: 100%; transition: border .15s;
+}
+input:focus, select:focus { border-color: var(--accent); }
+
+/* BUTTONS */
+.btn {
+  padding: 8px 16px; border-radius: 7px; border: none; cursor: pointer;
+  font-size: 13px; font-weight: 600; font-family: var(--font);
+  display: inline-flex; align-items: center; gap: 6px; transition: all .15s;
+}
+.btn-primary { background: var(--accent); color: #111; }
+.btn-primary:hover { opacity: .9; }
+.btn-success { background: var(--accent2); color: #fff; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+.btn-warn { background: var(--warn); color: #111; }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+
+/* TABLES */
+.table-wrap { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th { background: var(--surface2); color: var(--muted); padding: 10px 12px; text-align: left; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; border-bottom: 1px solid var(--border); }
+tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: var(--surface2); }
+tbody td { padding: 9px 12px; vertical-align: middle; }
+
+/* BADGES */
+.badge { display: inline-block; padding: 3px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+.badge-green { background: #1a3d2e; color: var(--accent2); }
+.badge-red { background: #3d1a1a; color: var(--danger); }
+.badge-warn { background: #3d2e1a; color: var(--warn); }
+.badge-yellow { background: #3d2e00; color: var(--accent); }
+.badge-gray { background: var(--surface2); color: var(--muted); }
+
+/* HARGA NAIK/TURUN */
+.harga-naik { color: var(--danger); font-weight: 700; }
+.harga-turun { color: var(--accent2); font-weight: 700; }
+.harga-sama { color: var(--muted); }
+
+/* SEARCH DROPDOWN */
+.barang-option { padding: 8px 12px; cursor: pointer; font-size: 13px; border-bottom: 1px solid var(--border); transition: background .1s; }
+.barang-option:hover { background: var(--surface2); }
+.barang-option .acuan { font-size: 11px; color: var(--muted); }
+.barang-option .stok { font-size: 11px; color: var(--accent2); float: right; }
+
+.sep { height: 1px; background: var(--border); margin: 16px 0; }
+.empty-state { text-align: center; padding: 40px; color: var(--muted); }
+.empty-state .icon { font-size: 36px; margin-bottom: 8px; }
+.filter-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
+.filter-row .form-group { min-width: 160px; }
+.search-bar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+
+/* PRINT */
+.print-preview {
+  background: #fff; color: #111; border-radius: 8px;
+  padding: 20px; font-size: 12px; line-height: 1.6;
+  border: 1px solid #ddd; max-height: 420px; overflow-y: auto;
+  font-family: 'Courier New', monospace; white-space: pre-wrap;
+}
+
+/* MODAL */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 200; align-items: center; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; width: 90%; max-width: 560px; max-height: 90vh; overflow-y: auto; }
+.modal-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+.modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+
+/* TOAST */
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1a3d2e; border: 1px solid var(--accent2); color: var(--accent2); padding: 10px 22px; border-radius: 30px; font-size: 13px; font-weight: 600; z-index: 999; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+.toast.show { opacity: 1; }
+.toast.error { background: #3d1a1a; border-color: var(--danger); color: var(--danger); }
+
+/* HARGA HISTORY */
+.harga-history { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+@media (max-width: 700px) {
+  .form-grid { grid-template-columns: 1fr; }
+  .stats-row { grid-template-columns: 1fr 1fr; }
+}
+
+  /* BOTTOM NAV */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--surface); border-top: 1px solid var(--border);
+    display: flex; z-index: 100; height: 60px;
+  }
+  .bnav-tab {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 2px; border: none; background: none;
+    color: var(--muted); cursor: pointer; font-size: 10px; font-family: var(--font);
+    transition: all .15s; padding: 4px;
+  }
+  .bnav-tab span:first-child { font-size: 18px; }
+  .bnav-tab.active { color: var(--accent); }
+  .bnav-tab.active span:first-child { transform: scale(1.2); }
+
+  /* Padding bawah agar konten tidak tertutup bottom nav */
+  .page { padding-bottom: 80px !important; }
+
+  /* SIDE MENU */
+  .side-menu-btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); padding: 12px 14px; border-radius: 8px;
+    cursor: pointer; font-size: 14px; font-family: var(--font);
+    text-align: left; font-weight: 500; width: 100%;
+    transition: all .15s;
+  }
+  .side-menu-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Desktop - pakai top nav biasa */
+  @media (min-width: 768px) {
+    .bottom-nav { display: none; }
+    .topbar { padding: 0 20px; }
+  }
+
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login-overlay" id="login-overlay">
+  <div class="login-box">
+    <div class="logo">🍱</div>
+    <h2>Gudang Kantin</h2>
+    <p>Masuk untuk melanjutkan</p>
+    <input type="text" id="login-user" placeholder="Username" autocomplete="off" style="margin-bottom:10px">
+    <input type="password" id="login-pass" placeholder="Password">
+    <button class="btn btn-primary" style="width:100%;margin-top:10px" onclick="doLogin()">🔐 Masuk</button>
+    <div class="login-error" id="login-error">Username atau password salah!</div>
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">🍱 GUDANG <span>KANTIN</span></div>
+  <div style="flex:1"></div>
+  <span id="user-badge" style="font-size:11px;color:var(--muted)"></span>
+  <button onclick="toggleMenu()" style="background:none;border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:6px;cursor:pointer;font-size:18px;margin-left:8px">☰</button>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav">
+  <button class="bnav-tab active" onclick="showPage('master')" id="bnav-master">
+    <span>📦</span><span>Master</span>
+  </button>
+  <button class="bnav-tab" onclick="showPage('masuk')" id="bnav-masuk">
+    <span>⬇️</span><span>Masuk</span>
+  </button>
+  <button class="bnav-tab" onclick="showPage('keluar')" id="bnav-keluar">
+    <span>⬆️</span><span>Keluar</span>
+  </button>
+  <button class="bnav-tab" onclick="showPage('laporan')" id="bnav-laporan">
+    <span>📊</span><span>Laporan</span>
+  </button>
+  <button class="bnav-tab" onclick="showPage('nota')" id="bnav-nota">
+    <span>🧾</span><span>Nota</span>
+  </button>
+  <button class="bnav-tab" onclick="showPage('harga')" id="bnav-harga">
+    <span>📈</span><span>Harga</span>
+  </button>
+  <button class="bnav-tab" id="bnav-qr" onclick="showPageQR()">
+    <span>📷</span><span>Scan/QR</span>
+  </button>
+
+  <button class="bnav-tab" id="bnav-akun" onclick="showPage('akun')" style="display:none">
+    <span>👥</span><span>Akun</span>
+  </button>
+</div>
+
+<!-- SIDE MENU -->
+<div id="side-menu-overlay" onclick="toggleMenu()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:300"></div>
+<div id="side-menu" style="display:none;position:fixed;top:0;right:0;bottom:0;width:220px;background:var(--surface);border-left:1px solid var(--border);z-index:301;padding:20px;flex-direction:column;gap:8px">
+  <div style="font-weight:700;font-size:15px;margin-bottom:16px;color:var(--accent)">🍱 Menu Kantin</div>
+  <button class="side-menu-btn" onclick="showPage('master');toggleMenu()">📦 Master Stok</button>
+  <button class="side-menu-btn" onclick="showPage('masuk');toggleMenu()">⬇️ Barang Masuk</button>
+  <button class="side-menu-btn" onclick="showPage('keluar');toggleMenu()">⬆️ Barang Keluar</button>
+  <button class="side-menu-btn" onclick="showPage('laporan');toggleMenu()">📊 Laporan</button>
+  <button class="side-menu-btn" onclick="showPage('nota');toggleMenu()">🧾 Nota</button>
+  <button class="side-menu-btn" onclick="showPageQR();toggleMenu()">📷 Scan / QR Code</button>
+  <button class="side-menu-btn" onclick="showPage('harga');toggleMenu()">📈 Riwayat Harga</button>
+  <button class="side-menu-btn admin-only-kantin" onclick="showPage('akun');toggleMenu()">👥 Kelola Akun</button>
+  <div style="flex:1"></div>
+  <button onclick="doLogout();toggleMenu()" style="background:#3d1a1a;color:var(--danger);border:none;padding:10px;border-radius:8px;cursor:pointer;font-weight:600;width:100%">🚪 Keluar</button>
+</div>
+
+<!-- INFO BAR -->
+<div class="info-bar">
+  <span>🍱 Gudang Kantin</span>
+  <span>|</span>
+  <span id="sync-status" class="sync">🔄 Menghubungkan...</span>
+  <span>|</span>
+  <span>Master: <strong id="bb-master-count">0</strong> item</span>
+  <span>|</span>
+  <span>Masuk: <strong id="bb-masuk-count">0</strong></span>
+  <span>|</span>
+  <span>Keluar: <strong id="bb-keluar-count">0</strong></span>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- ===== MASTER STOK ===== -->
+<div id="page-master" class="page active">
+  <div class="page-header">
+    <h2>📦 Master Stok Kantin</h2>
+    <p>Kelola data barang kantin, harga beli & harga jual</p>
+  </div>
+  <div class="stats-row" id="master-stats"></div>
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#3d2e00">➕</span> Tambah / Edit Barang</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Nama Barang *</label><input id="m-nama" placeholder="Nama barang"></div>
+      <div class="form-group"><label>Jumlah Stok Awal</label><input id="m-jumlah" type="number" placeholder="0" min="0"></div>
+      <div class="form-group"><label>Satuan</label>
+        <select id="m-satuan">
+          <option>PC</option><option>BKS</option><option>LITER</option><option>KG</option>
+          <option>METER</option><option>GALON</option><option>KALENG</option><option>KOTAK</option>
+          <option>PAK</option><option>SACHET</option><option>RENTENG</option><option>PAPAN</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Harga Beli (Rp)</label><input id="m-hbeli" type="number" placeholder="0" min="0"></div>
+      <div class="form-group"><label>Harga Jual (Rp)</label><input id="m-hjual" type="number" placeholder="0" min="0"></div>
+      <div class="form-group"><label>Stok Minimum</label><input id="m-min" type="number" placeholder="5" min="0"></div>
+      <div class="form-group"><label>Keterangan</label><input id="m-ket" placeholder="Keterangan tambahan"></div>
+    </div>
+    <input type="hidden" id="m-edit-id">
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveMaster()">💾 Simpan</button>
+      <button class="btn btn-ghost" onclick="resetMasterForm()">↺ Reset</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="search-bar">
+      <input id="master-search" placeholder="🔍 Cari barang..." oninput="renderMasterTable()" style="max-width:280px">
+      <button class="btn btn-success btn-sm" onclick="exportMasterExcel()">📥 Export Excel</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Nama Barang</th><th>Stok</th><th>Satuan</th><th>H. Beli</th><th>H. Jual</th><th>Margin</th><th>Min Stok</th><th>Status</th><th>Keterangan</th><th>Opsi</th></tr>
+        </thead>
+        <tbody id="master-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== BARANG MASUK ===== -->
+<div id="page-masuk" class="page">
+  <div class="page-header">
+    <h2>⬇️ Barang Masuk</h2>
+    <p>Catat penerimaan barang — deteksi perubahan harga otomatis</p>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#1a3d2e">📋</span> Form Barang Masuk</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Tanggal *</label><input id="bm-tanggal" type="date"></div>
+      <div class="form-group"><label>Supplier</label><input id="bm-supplier" placeholder="Nama supplier"></div>
+      <div class="form-group"><label>Nama Barang *</label>
+        <div style="position:relative">
+          <div style="display:flex;gap:6px"><input type="text" id="bm-search-input" placeholder="🔍 Ketik nama barang..." oninput="filterBMBarang(this.value)" onfocus="filterBMBarang(this.value)" autocomplete="off"><button type="button" class="btn btn-ghost btn-sm" onclick="openScanner('masuk')" style="white-space:nowrap">📷</button></div>
+          <input type="hidden" id="bm-barang">
+          <div id="bm-dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;background:var(--surface);border:1px solid var(--accent);border-radius:0 0 7px 7px;max-height:200px;overflow-y:auto;z-index:100;box-shadow:0 4px 12px rgba(0,0,0,.3)"></div>
+        </div>
+      </div>
+      <div class="form-group"><label>Jumlah *</label><input id="bm-jumlah" type="number" placeholder="0" min="0.01" step="0.01"></div>
+      <div class="form-group"><label>Satuan</label><input id="bm-satuan" placeholder="Otomatis" readonly></div>
+      <div class="form-group"><label>Harga Beli *</label><input id="bm-hbeli" type="number" placeholder="0" min="0" oninput="cekPerubahanHarga()"></div>
+      <div class="form-group"><label>Keterangan</label><input id="bm-ket" placeholder="Keterangan"></div>
+    </div>
+    <!-- Indikator perubahan harga -->
+    <div id="harga-alert" style="display:none;margin-top:12px;padding:10px 14px;border-radius:8px;font-size:13px"></div>
+    <input type="hidden" id="bm-edit-id">
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveBarangMasuk()">💾 Simpan</button>
+      <button class="btn btn-ghost" onclick="resetBMForm()">↺ Reset</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="search-bar">
+      <input id="masuk-search" placeholder="🔍 Cari..." oninput="renderMasukTable()" style="max-width:280px">
+      <button class="btn btn-success btn-sm" onclick="exportMasukExcel()">📥 Export Excel</button>
+      <button class="btn btn-warn btn-sm" onclick="kirimMasukWA()">💬 Kirim WA</button>
+      <button class="btn btn-primary btn-sm" onclick="cetakMasuk()">🖨️ Cetak</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Tanggal</th><th>Supplier</th><th>Nama Barang</th><th>Jumlah</th><th>Satuan</th><th>H. Beli</th><th>Perubahan Harga</th><th>Keterangan</th><th>Opsi</th></tr>
+        </thead>
+        <tbody id="masuk-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== BARANG KELUAR ===== -->
+<div id="page-keluar" class="page">
+  <div class="page-header">
+    <h2>⬆️ Barang Keluar</h2>
+    <p>Catat pengeluaran barang kantin</p>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#3d1a1a">📤</span> Form Barang Keluar</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Tanggal *</label><input id="bk-tanggal" type="date"></div>
+      <div class="form-group"><label>Nama Pengambil</label><input id="bk-pengambil" placeholder="Nama pengambil"></div>
+      <div class="form-group"><label>Tipe *</label>
+        <select id="bk-untuk" onchange="toggleSubRombongan()">
+          <option value="KSI">KSI</option>
+          <option value="KI">KI</option>
+          <option value="ROMBONGAN">ROMBONGAN</option>
+          <option value="OPERASIONAL">OPERASIONAL</option>
+          <option value="KARYAWAN">KARYAWAN</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="bk-subrombongan-wrap" style="display:none">
+        <label>Sub Rombongan</label>
+        <div style="position:relative">
+          <input type="text" id="bk-subrombongan" placeholder="Ketik atau pilih sub rombongan..." 
+            oninput="filterSubRombongan(this.value)" onfocus="filterSubRombongan(this.value)" autocomplete="off">
+          <div id="bk-subrombongan-dd" style="display:none;position:absolute;top:100%;left:0;right:0;background:var(--surface);border:1px solid var(--accent);border-radius:0 0 7px 7px;max-height:160px;overflow-y:auto;z-index:100;box-shadow:0 4px 12px rgba(0,0,0,.3)"></div>
+        </div>
+      </div>
+      <div class="form-group"><label>Keterangan</label><input id="bk-ket" placeholder="Keterangan"></div>
+    </div>
+    <div class="sep"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <strong style="font-size:13px">Daftar Barang</strong>
+      <button class="btn btn-ghost btn-sm" onclick="addBKItem()">➕ Tambah Barang</button>
+    </div>
+    <div id="bk-items-container"></div>
+    <input type="hidden" id="bk-edit-id">
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveBarangKeluar()">💾 Simpan</button>
+      <button class="btn btn-ghost" onclick="resetBKForm()">↺ Reset</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="search-bar">
+      <input id="keluar-search" placeholder="🔍 Cari..." oninput="renderKeluarTable()" style="max-width:280px">
+      <select id="keluar-filter-untuk" onchange="renderKeluarTable()" style="max-width:160px">
+        <option value="">Semua</option>
+        <option value="KSI">KSI</option>
+        <option value="KI">KI</option>
+        <option value="ROMBONGAN">ROMBONGAN</option>
+        <option value="OPERASIONAL">OPERASIONAL</option>
+        <option value="KARYAWAN">KARYAWAN</option>
+      </select>
+      <button class="btn btn-success btn-sm" onclick="exportKeluarExcel()">📥 Export Excel</button>
+      <button class="btn btn-warn btn-sm" onclick="kirimKeluarWA()">💬 Kirim WA</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Tanggal</th><th>Pengambil</th><th>Tipe</th><th>Barang</th><th>Total Item</th><th>Total Harga</th><th>Keterangan</th><th>Opsi</th></tr>
+        </thead>
+        <tbody id="keluar-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== LAPORAN ===== -->
+<div id="page-laporan" class="page">
+  <div class="page-header">
+    <h2>📊 Laporan</h2>
+    <p>Laporan masuk, keluar & keuntungan</p>
+  </div>
+  <div class="card">
+    <div class="filter-row">
+      <div class="form-group"><label>Dari Tanggal</label><input id="lap-dari" type="date"></div>
+      <div class="form-group"><label>Sampai Tanggal</label><input id="lap-sampai" type="date"></div>
+      <div class="form-group"><label>Tipe</label>
+        <select id="lap-untuk">
+          <option value="">Semua</option>
+          <option value="KSI">KSI</option><option value="KI">KI</option>
+          <option value="ROMBONGAN">ROMBONGAN</option>
+          <option value="OPERASIONAL">OPERASIONAL</option>
+          <option value="KARYAWAN">KARYAWAN</option>
+        </select>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="renderLaporan()">🔍 Tampilkan</button>
+      <button class="btn btn-success" onclick="exportLaporanExcel()">📥 Export Excel</button>
+      <button class="btn btn-warn" onclick="kirimLaporanWA()">💬 Kirim WA</button>
+      <button class="btn btn-primary" onclick="cetakLaporan()">🖨️ Cetak</button>
+    </div>
+  </div>
+  <div class="stats-row" id="lap-stats"></div>
+
+  <!-- Tab Laporan -->
+  <div style="display:flex;gap:8px;margin-bottom:12px">
+    <button class="btn btn-primary btn-sm" id="lap-tab-keluar" onclick="switchLapTab('keluar')">⬆️ Barang Keluar</button>
+    <button class="btn btn-ghost btn-sm" id="lap-tab-masuk" onclick="switchLapTab('masuk')">⬇️ Barang Masuk</button>
+    <button class="btn btn-ghost btn-sm" id="lap-tab-untung" onclick="switchLapTab('untung')">💰 Keuntungan</button>
+  </div>
+
+  <div class="card" id="lap-view-keluar">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Tanggal</th><th>Pengambil</th><th>Tipe</th><th>Nama Barang</th><th>Jumlah</th><th>Satuan</th><th>H. Jual</th><th>Total</th></tr></thead>
+        <tbody id="lap-keluar-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" id="lap-view-masuk" style="display:none">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Tanggal</th><th>Supplier</th><th>Nama Barang</th><th>Jumlah</th><th>Satuan</th><th>H. Beli</th><th>Total</th><th>Naik/Turun</th></tr></thead>
+        <tbody id="lap-masuk-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" id="lap-view-untung" style="display:none">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Nama Barang</th><th>Total Keluar</th><th>H. Jual</th><th>Omzet</th><th>H. Beli</th><th>Modal</th><th>Keuntungan</th><th>Margin %</th></tr></thead>
+        <tbody id="lap-untung-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== NOTA ===== -->
+<div id="page-nota" class="page">
+  <div class="page-header">
+    <h2>🧾 Nota Kantin</h2>
+    <p>Generate nota keluar kantin</p>
+  </div>
+  <div class="card">
+    <div class="filter-row">
+      <div class="form-group"><label>Tipe</label>
+        <select id="nota-untuk" onchange="toggleNotaSubRombongan()">
+          <option value="">Semua</option>
+          <option value="KSI">KSI</option><option value="KI">KI</option>
+          <option value="ROMBONGAN">ROMBONGAN</option>
+          <option value="OPERASIONAL">OPERASIONAL</option>
+          <option value="KARYAWAN">KARYAWAN</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Mode</label>
+        <select id="nota-mode" onchange="toggleNotaMode()">
+          <option value="harian">Harian</option>
+          <option value="bulanan">Bulanan</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Nama Pengambil (kosong = semua)</label><input id="nota-pengambil" placeholder="Contoh: Budi, Siti"></div>
+      <div class="form-group" id="nota-subrombongan-wrap" style="display:none">
+        <label>Sub Rombongan (kosong = semua)</label>
+        <input id="nota-subrombongan" placeholder="Contoh: Rombongan A">
+      </div>
+      <div class="form-group" id="nota-tgl-wrap"><label>Tanggal</label><input id="nota-tgl" type="date"></div>
+      <div class="form-group" id="nota-bln-wrap" style="display:none">
+        <label>Bulan</label>
+        <select id="nota-bln">
+          <option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option><option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option><option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+        </select>
+      </div>
+      <div class="form-group" id="nota-thn-wrap" style="display:none"><label>Tahun</label><input id="nota-thn" type="number" placeholder="2026"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="generateNota()">🧾 Generate</button>
+      <button class="btn btn-success" onclick="exportNotaExcel()">📥 Excel</button>
+      <button class="btn btn-warn" onclick="kirimNotaWA()">💬 WhatsApp</button>
+      <button class="btn btn-primary" onclick="cetakNota()">🖨️ Cetak</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="print-preview" id="nota-preview">Atur filter di atas lalu klik Generate.</div>
+  </div>
+</div>
+
+<script>
+// ===== FIREBASE =====
+const firebaseConfig = {
+  apiKey: "AIzaSyAbsbN8Y-C2OMpkw_BJGBYD0wi2z5eVmxY",
+  authDomain: "kasih-ba054.firebaseapp.com",
+  databaseURL: "https://kasih-ba054-default-rtdb.firebaseio.com",
+  projectId: "kasih-ba054",
+  storageBucket: "kasih-ba054.firebasestorage.app",
+  messagingSenderId: "876532068982",
+  appId: "1:876532068982:web:353faf1f76907ff48ae557"
+};
+let fireDB = null, _firebaseReady = false;
+function initFirebase() {
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    fireDB = firebase.database();
+    _firebaseReady = true;
+  } catch(e) { _firebaseReady = false; }
+}
+
+// ===== DATA =====
+const DB_PATH = 'kantin'; // path terpisah di Firebase
+let db = {
+  master: JSON.parse(localStorage.getItem('kantin_master') || '[]'),
+  masuk: JSON.parse(localStorage.getItem('kantin_masuk') || '[]'),
+  keluar: JSON.parse(localStorage.getItem('kantin_keluar') || '[]'),
+};
+
+function saveDB() {
+  localStorage.setItem('kantin_master', JSON.stringify(db.master));
+  localStorage.setItem('kantin_masuk', JSON.stringify(db.masuk));
+  localStorage.setItem('kantin_keluar', JSON.stringify(db.keluar));
+  updateInfoBar();
+  if (_firebaseReady && fireDB) {
+    updateSyncStatus('syncing');
+    Promise.all([
+      fireDB.ref(DB_PATH+'/master').set(db.master.length ? db.master : null),
+      fireDB.ref(DB_PATH+'/masuk').set(db.masuk.length ? db.masuk : null),
+      fireDB.ref(DB_PATH+'/keluar').set(db.keluar.length ? db.keluar : null),
+    ]).then(() => updateSyncStatus('online')).catch(() => updateSyncStatus('offline'));
+  }
+}
+
+function genId(type) {
+  const ex = db[type].map(x => x.id||0);
+  return ex.length ? Math.max(...ex)+1 : 1;
+}
+
+// ===== UTILS =====
+function rp(n) { return 'Rp '+Number(n||0).toLocaleString('id-ID'); }
+function today() { return new Date().toISOString().slice(0,10); }
+function fmtDate(d) { if(!d) return '-'; const [y,m,dd]=d.split('-'); return `${dd}/${m}/${y}`; }
+function showToast(msg, isError) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show'+(isError?' error':'');
+  setTimeout(()=>t.className='toast', 2800);
+}
+function updateSyncStatus(s) {
+  const el = document.getElementById('sync-status'); if(!el) return;
+  if(s==='online') { el.innerHTML='🟢 Cloud Sync Aktif'; el.style.color='var(--accent2)'; }
+  else if(s==='syncing') { el.innerHTML='🔄 Menyinkronkan...'; el.style.color='var(--warn)'; }
+  else { el.innerHTML='🔴 Offline'; el.style.color='var(--danger)'; }
+}
+function updateInfoBar() {
+  document.getElementById('bb-master-count').textContent = db.master.length;
+  document.getElementById('bb-masuk-count').textContent = db.masuk.length;
+  document.getElementById('bb-keluar-count').textContent = db.keluar.length;
+}
+
+// Export
+function exportToFile(data, filename) {
+  exportCSV(data, filename.replace('.xlsx','.csv'));
+}
+function exportCSV(data, filename) {
+  if(!data||!data.length) return alert('Tidak ada data!');
+  const headers = Object.keys(data[0]);
+  const rows = [headers.join(';')];
+  data.forEach(row => {
+    rows.push(headers.map(h => {
+      let v = row[h]===null||row[h]===undefined?'':row[h];
+      v = String(v).replace(/"/g,'""');
+      if(v.includes(';')||v.includes('"')||v.includes('\n')) v='"'+v+'"';
+      return v;
+    }).join(';'));
+  });
+  const csv = '\uFEFF'+rows.join('\n');
+  const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+// ===== LOGIN =====
+const USERS_KANTIN = {
+  'admin': { pass: 'admin123', role: 'admin', label: '👑 Admin' },
+  'kantin': { pass: '1234', role: 'anggota', label: '👤 Kantin' },
+};
+let _currentUser = null, _currentRole = null;
+
+function doLogin() {
+  const user = document.getElementById('login-user').value.trim().toLowerCase();
+  const pass = document.getElementById('login-pass').value;
+  const err = document.getElementById('login-error');
+  // Load dari localStorage
+  try {
+    const saved = localStorage.getItem('kantin_users');
+    if(saved) { const parsed = JSON.parse(saved); Object.keys(parsed).forEach(k=>{ USERS_KANTIN[k]=parsed[k]; }); }
+  } catch(e) {}
+  if(USERS_KANTIN[user] && USERS_KANTIN[user].pass === pass) {
+    _currentUser = user; _currentRole = USERS_KANTIN[user].role;
+    document.getElementById('login-overlay').style.display = 'none';
+    document.getElementById("user-badge").innerHTML = '<span style="background:#3d2e00;color:var(--accent);padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700">' + USERS_KANTIN[user].label + " " + user + '</span>';
+    err.style.display = 'none';
+    // Tampilkan menu akun hanya untuk admin
+    var bnavAkun = document.getElementById('bnav-akun');
+    if(bnavAkun) bnavAkun.style.display = USERS_KANTIN[user].role==='admin' ? '' : 'none';
+    showToast('✅ Selamat datang, '+user+'!');
+  } else {
+    err.style.display = 'block';
+    document.getElementById('login-pass').value = '';
+  }
+}
+function doLogout() {
+  if(!confirm('Yakin mau keluar?')) return;
+  _currentUser = null; _currentRole = null;
+  document.getElementById('login-overlay').style.display = 'flex';
+  document.getElementById('login-user').value = '';
+  document.getElementById('login-pass').value = '';
+}
+document.addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+// ===== NAVIGATION =====
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(function(p){
+    p.classList.remove('active');
+    p.style.display = '';
+  });
+  document.querySelectorAll('.bnav-tab').forEach(t=>t.classList.remove('active'));
+  var targetPage = document.getElementById('page-'+name);
+  if(targetPage) {
+    targetPage.classList.add('active');
+    targetPage.style.display = 'block';
+  }
+  const el = document.getElementById('bnav-'+name);
+  if(el) el.classList.add('active');
+  if(name==='master'){renderMasterStats();renderMasterTable();}
+  if(name==='masuk'){renderMasukTable();}
+  if(name==='keluar'){renderBKItems();renderKeluarTable();}
+  if(name==='laporan'){renderLaporan();}
+  if(name==='harga'){renderHargaTable();}
+  if(name==='vendor'){renderVendorTable();}
+  if(name==='akun'){renderAkunKantinTable();}
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function toggleMenu() {
+  const menu = document.getElementById('side-menu');
+  const overlay = document.getElementById('side-menu-overlay');
+  const isOpen = menu.style.display === 'flex';
+  menu.style.display = isOpen ? 'none' : 'flex';
+  overlay.style.display = isOpen ? 'none' : 'block';
+}
+
+// ===== MASTER STOK =====
+function saveMaster() {
+  const nama = document.getElementById('m-nama').value.trim();
+  if(!nama) return alert('Nama barang wajib diisi!');
+  const editId = document.getElementById('m-edit-id').value;
+  const obj = {
+    id: editId ? parseInt(editId) : genId('master'),
+    nama, satuan: document.getElementById('m-satuan').value,
+    jumlah: parseFloat(document.getElementById('m-jumlah').value)||0,
+    hbeli: parseFloat(document.getElementById('m-hbeli').value)||0,
+    hjual: parseFloat(document.getElementById('m-hjual').value)||0,
+    min: parseFloat(document.getElementById('m-min').value)||5,
+    ket: document.getElementById('m-ket').value.trim(),
+    hargaHistory: []
+  };
+  if(editId) {
+    const idx = db.master.findIndex(x=>x.id===parseInt(editId));
+    obj.hargaHistory = db.master[idx].hargaHistory || [];
+    db.master[idx] = obj;
+  } else {
+    db.master.push(obj);
+  }
+  saveDB(); resetMasterForm(); renderMasterStats(); renderMasterTable();
+  showToast('✅ Barang berhasil disimpan!');
+}
+function resetMasterForm() {
+  ['m-nama','m-jumlah','m-hbeli','m-hjual','m-min','m-ket','m-edit-id'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('m-satuan').value='PC';
+}
+function editMaster(id) {
+  const b = db.master.find(x=>x.id===id); if(!b) return;
+  document.getElementById('m-nama').value=b.nama;
+  document.getElementById('m-satuan').value=b.satuan;
+  document.getElementById('m-jumlah').value=b.jumlah;
+  document.getElementById('m-hbeli').value=b.hbeli;
+  document.getElementById('m-hjual').value=b.hjual;
+  document.getElementById('m-min').value=b.min;
+  document.getElementById('m-ket').value=b.ket||'';
+  document.getElementById('m-edit-id').value=id;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function deleteMaster(id) {
+  if(!confirm('Hapus barang ini?')) return;
+  db.master = db.master.filter(x=>x.id!==id);
+  saveDB(); renderMasterStats(); renderMasterTable();
+}
+function renderMasterStats() {
+  const total=db.master.length;
+  const aman=db.master.filter(b=>b.jumlah>=b.min&&b.jumlah>0).length;
+  const kritis=db.master.filter(b=>b.jumlah>0&&b.jumlah<b.min).length;
+  const habis=db.master.filter(b=>b.jumlah<=0).length;
+  const nilaiStok=db.master.reduce((a,b)=>a+b.jumlah*b.hbeli,0);
+  document.getElementById('master-stats').innerHTML=`
+    <div class="stat-card yellow"><div class="label">Total Item</div><div class="value">${total}</div></div>
+    <div class="stat-card green"><div class="label">Stok Aman</div><div class="value">${aman}</div></div>
+    <div class="stat-card warn"><div class="label">Stok Kritis</div><div class="value">${kritis}</div></div>
+    <div class="stat-card red"><div class="label">Stok Habis</div><div class="value">${habis}</div></div>
+    <div class="stat-card yellow"><div class="label">Nilai Stok</div><div class="value" style="font-size:13px">${rp(nilaiStok)}</div></div>
+  `;
+}
+function renderMasterTable() {
+  const q=document.getElementById('master-search').value.toLowerCase();
+  const data=db.master.filter(b=>!q||b.nama.toLowerCase().includes(q));
+  const tbody=document.getElementById('master-tbody');
+  if(!data.length){tbody.innerHTML='<tr><td colspan="11"><div class="empty-state"><div class="icon">📦</div>Belum ada data</div></td></tr>';return;}
+  tbody.innerHTML=data.map((b,i)=>{
+    const status=b.jumlah<=0?'<span class="badge badge-red">HABIS</span>':b.jumlah<b.min?'<span class="badge badge-warn">KRITIS</span>':'<span class="badge badge-green">AMAN</span>';
+    const margin=b.hjual>0&&b.hbeli>0?Math.round((b.hjual-b.hbeli)/b.hbeli*100)+'%':'-';
+    return `<tr>
+      <td>${i+1}</td><td><strong>${b.nama}</strong></td>
+      <td><strong>${b.jumlah}</strong></td><td>${b.satuan}</td>
+      <td>${rp(b.hbeli)}</td><td>${rp(b.hjual)}</td>
+      <td style="color:var(--accent2)">${margin}</td>
+      <td>${b.min}</td><td>${status}</td><td>${b.ket||'-'}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-ghost btn-sm" onclick="editMaster(${b.id})">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteMaster(${b.id})">🗑️</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+function exportMasterExcel() {
+  const data=db.master.map((b,i)=>({'No':i+1,'Nama Barang':b.nama,'Stok':b.jumlah,'Satuan':b.satuan,'H. Beli':b.hbeli,'H. Jual':b.hjual,'Margin':b.hjual&&b.hbeli?Math.round((b.hjual-b.hbeli)/b.hbeli*100)+'%':'-','Min Stok':b.min,'Keterangan':b.ket||''}));
+  exportToFile(data,`Master_Kantin_${today()}.xlsx`);
+}
+
+// ===== BARANG MASUK =====
+function filterBMBarang(query) {
+  const dd=document.getElementById('bm-dropdown'); if(!dd) return;
+  const q=query.toLowerCase().trim();
+  const filtered=q.length<1?db.master.slice(0,30):db.master.filter(b=>b.nama.toLowerCase().includes(q)).slice(0,30);
+  if(!filtered.length){dd.innerHTML='<div class="barang-option" style="color:var(--muted)">Tidak ditemukan</div>';dd.style.display='block';return;}
+  dd.innerHTML=filtered.map(function(b){
+    var nm2 = b.nama.replace(/&/g,"&amp;").replace(/"/g,"&quot;");
+    return '<div class="barang-option" onclick="pilihBMBarang(' + b.id + ',this)" data-id="' + b.id + '" data-nama="' + nm2 + '" data-satuan="' + b.satuan + '" data-hbeli="' + b.hbeli + '"><span>' + b.nama + '</span><span class="stok">Stok: ' + b.jumlah + ' ' + b.satuan + ' | HB: ' + rp(b.hbeli) + '</span></div>';
+  }).join('');
+  dd.style.display='block';
+}
+function pilihBMBarang(id, el) {
+  if (typeof el === 'object' && el !== null) {
+    var nama = el.getAttribute('data-nama');
+    var satuan = el.getAttribute('data-satuan');
+    var hbeli = parseFloat(el.getAttribute('data-hbeli')) || 0;
+    _pilihBMBarang(id, nama, satuan, hbeli);
+  } else {
+    _pilihBMBarang(id, el, arguments[2], arguments[3]);
+  }
+}
+function _pilihBMBarang(id,nama,satuan,hbeli) {
+  document.getElementById('bm-barang').value=id;
+  document.getElementById('bm-search-input').value=nama;
+  document.getElementById('bm-satuan').value=satuan;
+  document.getElementById('bm-hbeli').value=hbeli||'';
+  document.getElementById('bm-dropdown').style.display='none';
+  cekPerubahanHarga();
+}
+function cekPerubahanHarga() {
+  const barangId=parseInt(document.getElementById('bm-barang').value);
+  const hargaBaru=parseFloat(document.getElementById('bm-hbeli').value)||0;
+  const alert=document.getElementById('harga-alert');
+  if(!barangId||!hargaBaru){alert.style.display='none';return;}
+  const b=db.master.find(x=>x.id===barangId); if(!b){alert.style.display='none';return;}
+  const hargaLama=b.hbeli;
+  if(!hargaLama){alert.style.display='none';return;}
+  if(hargaBaru>hargaLama) {
+    const naik=hargaBaru-hargaLama;
+    const pct=Math.round(naik/hargaLama*100);
+    alert.style.display='block';
+    alert.style.background='#3d1a1a';
+    alert.style.border='1px solid var(--danger)';
+    alert.innerHTML=`🔴 <strong>HARGA NAIK!</strong> ${rp(hargaLama)} → ${rp(hargaBaru)} (+${rp(naik)} / +${pct}%)`;
+  } else if(hargaBaru<hargaLama) {
+    const turun=hargaLama-hargaBaru;
+    const pct=Math.round(turun/hargaLama*100);
+    alert.style.display='block';
+    alert.style.background='#1a3d2e';
+    alert.style.border='1px solid var(--accent2)';
+    alert.innerHTML=`🟢 <strong>HARGA TURUN!</strong> ${rp(hargaLama)} → ${rp(hargaBaru)} (-${rp(turun)} / -${pct}%)`;
+  } else {
+    alert.style.display='block';
+    alert.style.background='var(--surface2)';
+    alert.style.border='1px solid var(--border)';
+    alert.innerHTML=`⚪ Harga sama dengan sebelumnya: ${rp(hargaBaru)}`;
+  }
+}
+function saveBarangMasuk() {
+  const barangId=parseInt(document.getElementById('bm-barang').value);
+  const jumlah=parseFloat(document.getElementById('bm-jumlah').value);
+  const hbeli=parseFloat(document.getElementById('bm-hbeli').value)||0;
+  if(!barangId) return alert('Pilih barang!');
+  if(!jumlah||jumlah<=0) return alert('Jumlah wajib diisi!');
+  const b=db.master.find(x=>x.id===barangId);
+  const hargaLama=b?b.hbeli:0;
+  const obj={
+    id:genId('masuk'),
+    tanggal:document.getElementById('bm-tanggal').value||today(),
+    supplier:document.getElementById('bm-supplier').value.trim(),
+    barangId, namaBarang:b?b.nama:'',
+    satuan:document.getElementById('bm-satuan').value,
+    jumlah, hbeli, hargaLama,
+    perubahanHarga:hbeli-hargaLama,
+    ket:document.getElementById('bm-ket').value.trim()
+  };
+  db.masuk.push(obj);
+  // Update stok & harga beli di master
+  if(b){
+    b.jumlah+=jumlah;
+    // Catat history harga
+    if(!b.hargaHistory) b.hargaHistory=[];
+    if(hbeli!==hargaLama) b.hargaHistory.push({tanggal:obj.tanggal,hargaLama,hargaBaru:hbeli});
+    b.hbeli=hbeli;
+  }
+  saveDB(); resetBMForm(); renderMasukTable();
+  showToast('✅ Barang masuk tersimpan!');
+}
+function resetBMForm() {
+  ['bm-tanggal','bm-supplier','bm-jumlah','bm-hbeli','bm-ket','bm-barang','bm-search-input'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('bm-satuan').value='';
+  document.getElementById('harga-alert').style.display='none';
+}
+function renderMasukTable() {
+  const q=document.getElementById('masuk-search').value.toLowerCase();
+  const data=[...db.masuk].reverse().filter(b=>!q||b.namaBarang.toLowerCase().includes(q)||(b.supplier||'').toLowerCase().includes(q));
+  const tbody=document.getElementById('masuk-tbody');
+  if(!data.length){tbody.innerHTML='<tr><td colspan="10"><div class="empty-state"><div class="icon">⬇️</div>Belum ada data</div></td></tr>';return;}
+  tbody.innerHTML=data.map((b,i)=>{
+    let perubahanHtml='-';
+    if(b.perubahanHarga>0) perubahanHtml=`<span class="harga-naik">▲ +${rp(b.perubahanHarga)}</span>`;
+    else if(b.perubahanHarga<0) perubahanHtml=`<span class="harga-turun">▼ ${rp(b.perubahanHarga)}</span>`;
+    else if(b.hbeli>0) perubahanHtml=`<span class="harga-sama">= Sama</span>`;
+    return `<tr>
+      <td>${i+1}</td><td>${fmtDate(b.tanggal)}</td><td>${b.supplier||'-'}</td>
+      <td><strong>${b.namaBarang}</strong></td><td>${b.jumlah}</td><td>${b.satuan}</td>
+      <td>${rp(b.hbeli)}</td><td>${perubahanHtml}</td><td>${b.ket||'-'}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-warn btn-sm" onclick="editMasuk(${b.id})">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteMasuk(${b.id})">🗑️</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function editMasuk(id) {
+  var trx = db.masuk.find(function(x){ return x.id === id; });
+  if (!trx) return;
+
+  // Kembalikan stok dulu
+  var m = db.master.find(function(x){ return x.id === trx.barangId; });
+  if (m) m.jumlah = Math.max(0, m.jumlah - trx.jumlah);
+
+  // Isi form
+  document.getElementById('bm-tanggal').value = trx.tanggal;
+  document.getElementById('bm-supplier').value = trx.supplier || '';
+  document.getElementById('bm-search-input').value = trx.namaBarang;
+  document.getElementById('bm-barang').value = trx.barangId;
+  document.getElementById('bm-satuan').value = trx.satuan || '';
+  document.getElementById('bm-jumlah').value = trx.jumlah;
+  document.getElementById('bm-hbeli').value = trx.hbeli || '';
+  document.getElementById('bm-ket').value = trx.ket || '';
+
+  // Hapus dari list sementara
+  db.masuk = db.masuk.filter(function(x){ return x.id !== id; });
+  saveDB();
+
+  showPage('masuk');
+  window.scrollTo({top: 0, behavior: 'smooth'});
+  showToast('✅ Data dimuat, silahkan edit dan simpan!');
+}
+
+function deleteMasuk(id) {
+  if(!confirm('Hapus? Stok akan berkurang.')) return;
+  const old=db.masuk.find(x=>x.id===id);
+  if(old){const m=db.master.find(x=>x.id===old.barangId);if(m)m.jumlah=Math.max(0,m.jumlah-old.jumlah);}
+  db.masuk=db.masuk.filter(x=>x.id!==id);
+  saveDB(); renderMasukTable();
+}
+function exportMasukExcel() {
+  const data=db.masuk.map((b,i)=>({'No':i+1,'Tanggal':b.tanggal,'Supplier':b.supplier||'','Nama Barang':b.namaBarang,'Jumlah':b.jumlah,'Satuan':b.satuan,'H. Beli':b.hbeli,'H. Lama':b.hargaLama||0,'Perubahan':b.perubahanHarga||0,'Keterangan':b.ket||''}));
+  exportToFile(data,`Masuk_Kantin_${today()}.xlsx`);
+}
+function kirimMasukWA() {
+  if(!db.masuk.length) return showToast('Tidak ada data!',true);
+  const total=db.masuk.reduce((a,b)=>a+b.jumlah*b.hbeli,0);
+  let msg='⬇️ *BARANG MASUK KANTIN*\n📅 '+today()+'\n━━━━━━━━━━━━━━━━━━━━━━\n';
+  db.masuk.slice(-10).forEach((b,i)=>{
+    msg+=(i+1)+'. '+b.namaBarang+'\n   '+b.jumlah+' '+b.satuan+' × '+rp(b.hbeli);
+    if(b.perubahanHarga>0) msg+=' 🔴▲';
+    else if(b.perubahanHarga<0) msg+=' 🟢▼';
+    msg+='\n';
+  });
+  msg+='━━━━━━━━━━━━━━━━━━━━━━\n*TOTAL: '+rp(total)+'*';
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+function cetakMasuk() {
+  const data=db.masuk;
+  if(!data.length) return showToast('Tidak ada data!',true);
+  const total=data.reduce((a,b)=>a+b.jumlah*b.hbeli,0);
+  let html='<h2 style="text-align:center">LAPORAN BARANG MASUK KANTIN</h2>';
+  html+='<p style="text-align:center">Tanggal cetak: '+today()+'</p><hr>';
+  html+='<table border="1" cellpadding="5" style="width:100%;border-collapse:collapse;font-size:11px">';
+  html+='<tr style="background:#f0f0f0"><th>No</th><th>Tanggal</th><th>Barang</th><th>Jumlah</th><th>H. Beli</th><th>Total</th><th>Ket</th></tr>';
+  data.forEach((b,i)=>{html+=`<tr><td>${i+1}</td><td>${b.tanggal}</td><td>${b.namaBarang}</td><td>${b.jumlah} ${b.satuan}</td><td>${rp(b.hbeli)}</td><td>${rp(b.jumlah*b.hbeli)}</td><td>${b.ket||''}</td></tr>`;});
+  html+=`<tr style="font-weight:bold"><td colspan="5">TOTAL</td><td>${rp(total)}</td><td></td></tr></table>`;
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Cetak</title></head><body style="font-family:Arial;font-size:12px;margin:20px">${html}
+<!-- ===== RIWAYAT HARGA ===== -->
+<div id="page-harga" class="page">
+  <div class="page-header">
+    <h2>📈 Riwayat Harga</h2>
+    <p>Pantau perubahan harga beli per barang — deteksi kapan naik & turun</p>
+  </div>
+
+  <div class="stats-row" id="harga-stats"></div>
+
+  <div class="card">
+    <div class="search-bar">
+      <input id="harga-search" placeholder="🔍 Cari nama barang..." oninput="renderHargaTable()" style="max-width:280px">
+      <select id="harga-filter" onchange="renderHargaTable()" style="max-width:160px">
+        <option value="">Semua Barang</option>
+        <option value="naik">🔴 Pernah Naik</option>
+        <option value="turun">🟢 Pernah Turun</option>
+        <option value="stabil">⚪ Stabil</option>
+      </select>
+      <button class="btn btn-success btn-sm" onclick="exportHargaExcel()">📥 Export Excel</button>
+      <button class="btn btn-warn btn-sm" onclick="kirimHargaWA()">💬 Kirim WA</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Nama Barang</th>
+            <th>Satuan</th>
+            <th>H. Beli Awal</th>
+            <th>H. Beli Sekarang</th>
+            <th>Total Perubahan</th>
+            <th>Naik</th>
+            <th>Turun</th>
+            <th>Trend</th>
+            <th>Detail</th>
+          </tr>
+        </thead>
+        <tbody id="harga-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal Detail Riwayat -->
+  <div class="modal-overlay" id="harga-modal">
+    <div class="modal" style="max-width:600px">
+      <div class="modal-title" id="harga-modal-title">📈 Riwayat Harga</div>
+      <div id="harga-modal-content"></div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="document.getElementById('harga-modal').classList.remove('open')">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== KELOLA AKUN ===== -->
+<div id="page-akun" class="page">
+  <div class="page-header">
+    <h2>👥 Kelola Akun</h2>
+    <p>Tambah, ubah, atau hapus akun pengguna kantin</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#3d2e00">➕</span> Tambah / Edit Akun</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Username *</label>
+        <input id="ak-user" placeholder="Contoh: iyan, budi" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Password *</label>
+        <input id="ak-pass" type="password" placeholder="Minimal 4 karakter">
+      </div>
+      <div class="form-group">
+        <label>Role *</label>
+        <select id="ak-role">
+          <option value="admin">👑 Admin</option>
+          <option value="anggota">👤 Anggota</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Nama Tampil</label>
+        <input id="ak-label" placeholder="Contoh: Iyan (Admin)">
+      </div>
+    </div>
+    <input type="hidden" id="ak-edit-key">
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveAkunKantin()">💾 Simpan Akun</button>
+      <button class="btn btn-ghost" onclick="resetAkunKantinForm()">↺ Reset</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#1a3d2e">📋</span> Daftar Akun</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Username</th><th>Nama Tampil</th><th>Role</th><th>Opsi</th></tr>
+        </thead>
+        <tbody id="akun-kantin-tbody"></tbody>
+      </table>
+    </div>
+    <p style="margin-top:10px;font-size:11px;color:var(--muted)">⚠️ Akun <strong>admin</strong> tidak bisa dihapus.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#2e1a3d">🔑</span> Ganti Password Saya</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Password Lama</label>
+        <input id="cp-lama" type="password" placeholder="Password saat ini">
+      </div>
+      <div class="form-group">
+        <label>Password Baru</label>
+        <input id="cp-baru" type="password" placeholder="Password baru">
+      </div>
+      <div class="form-group">
+        <label>Konfirmasi Password Baru</label>
+        <input id="cp-konfirm" type="password" placeholder="Ulangi password baru">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-warn" onclick="gantiPasswordKantin()">🔑 Ganti Password</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== QR / SCAN ===== -->
+<div id="page-qr" class="page">
+  <div class="page-header">
+    <h2>📷 Scan & QR Code</h2>
+    <p>Scan barcode/QR barang atau cetak label QR untuk semua item</p>
+  </div>
+  <div class="card">
+    <div class="card-title">📷 Scanner Kamera</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="openScanner('info')">📷 Buka Kamera</button>
+      <button class="btn btn-ghost" onclick="openScanner('masuk')">⬇️ Scan → Input Masuk</button>
+      <button class="btn btn-success" onclick="openScanner('keluar')">⬆️ Scan → Input Keluar</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🏷️ Generate QR per Barang</div>
+    <div class="search-bar">
+      <input id="qr-search" placeholder="🔍 Cari barang..." oninput="renderQRGrid()" style="max-width:260px">
+      <button class="btn btn-primary btn-sm" onclick="printAllQRItems()">🖨️ Cetak Semua</button>
+    </div>
+    <div id="qr-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px"></div>
+  </div>
+</div>
+
+
+<!-- MODAL SCANNER -->
+<div class="modal-overlay" id="scanner-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">📷 Scan Barcode / QR Code</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Arahkan kamera ke barcode atau QR Code barang</p>
+    <div id="qr-reader-modal" style="width:100%;border-radius:10px;overflow:hidden;min-height:200px"></div>
+    <div id="scan-result-modal" style="margin-top:12px;padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;display:none"></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" onclick="stopScanner();document.getElementById('scanner-modal').classList.remove('open')">⏹️ Stop & Tutup</button>
+    </div>
+  </div>
+</div>
+
+</body></html>`);
+  w.document.close(); setTimeout(()=>w.print(),500);
+}
+
+
+// ===== SUB ROMBONGAN =====
+var _daftarSubRombongan = [];
+
+function toggleSubRombongan() {
+  var tipe = document.getElementById('bk-untuk').value;
+  var wrapSub = document.getElementById('bk-subrombongan-wrap');
+  if (wrapSub) wrapSub.style.display = tipe === 'ROMBONGAN' ? '' : 'none';
+  if (tipe !== 'ROMBONGAN') {
+    var inp = document.getElementById('bk-subrombongan');
+    if (inp) inp.value = '';
+  }
+}
+
+function toggleNotaSubRombongan() {
+  var tipe = document.getElementById('nota-untuk').value;
+  var wrap = document.getElementById('nota-subrombongan-wrap');
+  if (wrap) wrap.style.display = tipe === 'ROMBONGAN' ? '' : 'none';
+}
+
+function filterSubRombongan(query) {
+  var dd = document.getElementById('bk-subrombongan-dd');
+  if (!dd) return;
+
+  // Kumpulkan semua sub rombongan yang pernah dipakai
+  var used = {};
+  db.keluar.forEach(function(trx) {
+    if (trx.subrombongan) used[trx.subrombongan] = true;
+  });
+  var allSub = Object.keys(used);
+
+  var q = query.toLowerCase().trim();
+  var filtered = q ? allSub.filter(function(s){ return s.toLowerCase().includes(q); }) : allSub;
+
+  // Tambah opsi ketik manual jika tidak ada di daftar
+  var showManual = q && !allSub.find(function(s){ return s.toLowerCase() === q; });
+
+  if (!filtered.length && !showManual) {
+    dd.style.display = 'none';
+    return;
+  }
+
+  var items = filtered.map(function(s) {
+    return '<div class="barang-option" onclick="pilihSubRombongan(this)" data-nama="' + s + '">' + s + '</div>';
+  });
+
+  if (showManual) {
+    items.push('<div class="barang-option" style="color:var(--accent)" onclick="pilihSubRombongan(this)" data-nama="' + query + '">➕ Gunakan "<strong>' + query + '</strong>"</div>');
+  }
+
+  dd.innerHTML = items.join('');
+  dd.style.display = 'block';
+}
+
+function pilihSubRombongan(el) {
+  var nama = typeof el === 'string' ? el : el.getAttribute('data-nama');
+  var inp = document.getElementById('bk-subrombongan');
+  var dd = document.getElementById('bk-subrombongan-dd');
+  if (inp) inp.value = nama;
+  if (dd) dd.style.display = 'none';
+}
+
+// Tutup dropdown subrombongan saat klik di luar
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('#bk-subrombongan-wrap')) {
+    var dd = document.getElementById('bk-subrombongan-dd');
+    if (dd) dd.style.display = 'none';
+  }
+});
+
+// ===== BARANG KELUAR =====
+let bkItems=[];
+function addBKItem() {
+  bkItems.push({barangId:'',namaBarang:'',jumlah:1,satuan:'PC',hjual:0});
+  renderBKItems();
+}
+function renderBKItems() {
+  if(bkItems.length===0) addBKItem();
+  const container=document.getElementById('bk-items-container');
+  container.innerHTML=bkItems.map((row,idx)=>`
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;display:grid;grid-template-columns:2fr 1fr 1fr 1fr 32px;gap:8px;align-items:end">
+      <div class="form-group">
+        <label>Nama Barang</label>
+        <div style="position:relative">
+          <input type="text" id="bk-search-${idx}" placeholder="🔍 Cari barang..." value="${row.barangId?(db.master.find(x=>x.id==row.barangId)||{nama:''}).nama:''}" oninput="filterBKBarang(${idx},this.value)" onfocus="filterBKBarang(${idx},this.value)" autocomplete="off">
+          <div id="bk-dd-${idx}" style="display:none;position:absolute;top:100%;left:0;right:0;background:var(--surface);border:1px solid var(--accent);border-radius:0 0 7px 7px;max-height:160px;overflow-y:auto;z-index:100;box-shadow:0 4px 12px rgba(0,0,0,.3)"></div>
+        </div>
+      </div>
+      <div class="form-group"><label>Jumlah</label><input type="number" min="0.01" step="0.01" value="${row.jumlah}" onchange="bkItems[${idx}].jumlah=parseFloat(this.value)||0;renderBKItems()"></div>
+      <div class="form-group"><label>Satuan</label><input readonly value="${row.satuan||'PC'}" style="color:var(--muted)"></div>
+      <div class="form-group"><label>H. Jual</label><input readonly value="${rp(row.hjual)}" style="color:var(--accent2);font-weight:600"></div>
+      <button onclick="bkItems.splice(${idx},1);renderBKItems()" style="width:32px;height:32px;border-radius:6px;border:none;background:#3d1a1a;color:var(--danger);cursor:pointer;font-size:16px">✕</button>
+    </div>
+  `).join('');
+}
+function filterBKBarang(idx,query) {
+  const dd=document.getElementById('bk-dd-'+idx); if(!dd) return;
+  const q=query.toLowerCase().trim();
+  const filtered=q.length<1?db.master.slice(0,30):db.master.filter(b=>b.nama.toLowerCase().includes(q)).slice(0,30);
+  dd.innerHTML=filtered.map(b=>{
+    var nm = b.nama.replace(/&/g,"&amp;").replace(/"/g,"&quot;");
+    var hjualVal = b.hjual || 0;
+    return '<div class="barang-option" onclick="pilihBKBarang(' + idx + ',' + b.id + ',this)" data-id="' + b.id + '" data-nama="' + nm + '" data-satuan="' + b.satuan + '" data-hjual="' + hjualVal + '"><span>' + b.nama + '</span><span class="stok">Stok: ' + b.jumlah + ' ' + b.satuan + ' | HJ: ' + rp(hjualVal) + '</span></div>';
+  }).join('');
+  dd.style.display=filtered.length?'block':'none';
+}
+function pilihBKBarangEl(idx, el) {
+  var id = el.getAttribute('data-id');
+  var nama = el.getAttribute('data-nama');
+  var satuan = el.getAttribute('data-satuan');
+  var hjual = parseFloat(el.getAttribute('data-hjual')) || 0;
+  // Cek dari master stok langsung
+  var b = db.master.find(function(x){ return x.id == id; });
+  if(b) {
+    satuan = b.satuan;
+    hjual = b.hjual || 0;
+  }
+  pilihBKBarang(idx, id, nama, satuan, hjual);
+}
+function pilihBKBarang(idx,id,nama,satuan,hjual) {
+  // Ambil data terbaru dari master
+  var b = db.master.find(function(x){ return x.id == id; });
+  var finalSatuan = b ? b.satuan : (satuan || 'PC');
+  var finalHjual = b ? (b.hjual || 0) : (parseFloat(hjual) || 0);
+  bkItems[idx] = {
+    barangId: id,
+    namaBarang: nama,
+    jumlah: bkItems[idx].jumlah || 1,
+    satuan: finalSatuan,
+    hjual: finalHjual
+  };
+  var inp = document.getElementById('bk-search-'+idx);
+  if(inp) inp.value = nama;
+  var dd = document.getElementById('bk-dd-'+idx);
+  if(dd) dd.style.display = 'none';
+  renderBKItems();
+}
+function saveBarangKeluar() {
+  const valid=bkItems.filter(r=>r.barangId&&r.jumlah>0);
+  if(!valid.length) return alert('Tambahkan minimal 1 barang!');
+  const obj={
+    id:genId('keluar'),
+    tanggal:document.getElementById('bk-tanggal').value||today(),
+    pengambil:document.getElementById('bk-pengambil').value.trim(),
+    untuk:document.getElementById('bk-untuk').value,
+    subrombongan: document.getElementById('bk-untuk').value === 'ROMBONGAN' ? (document.getElementById('bk-subrombongan').value.trim()) : '',
+    ket:document.getElementById('bk-ket').value.trim(),
+    items:valid.map(r=>{
+      const b=db.master.find(x=>x.id==r.barangId);
+      return{
+        ...r,
+        namaBarang: b ? b.nama : (r.namaBarang||''),
+        satuan: b ? b.satuan : (r.satuan||'PC'),
+        hjual: r.hjual || (b ? b.hjual : 0) || 0
+      };
+    })
+  };
+  // Kurangi stok
+  valid.forEach(item=>{const m=db.master.find(x=>x.id==item.barangId);if(m)m.jumlah=Math.max(0,m.jumlah-item.jumlah);});
+  db.keluar.push(obj);
+  saveDB(); resetBKForm(); renderKeluarTable();
+  showToast('✅ Barang keluar tersimpan!');
+}
+function resetBKForm() {
+  ['bk-tanggal','bk-pengambil','bk-ket','bk-edit-id','bk-subrombongan'].forEach(id=>{var el=document.getElementById(id);if(el)el.value='';}); 
+  document.getElementById('bk-untuk').value='KSI';
+  toggleSubRombongan();
+  bkItems=[{barangId:'',jumlah:1,satuan:'PC',hjual:0}];
+  renderBKItems();
+}
+function renderKeluarTable() {
+  const q=document.getElementById('keluar-search').value.toLowerCase();
+  const fu=document.getElementById('keluar-filter-untuk').value;
+  const data=[...db.keluar].reverse().filter(b=>(!fu||b.untuk===fu)&&(!q||(b.pengambil||'').toLowerCase().includes(q)));
+  const tbody=document.getElementById('keluar-tbody');
+  if(!data.length){tbody.innerHTML='<tr><td colspan="9"><div class="empty-state"><div class="icon">⬆️</div>Belum ada data</div></td></tr>';return;}
+  const UNTUK_COLOR={'KSI':'#1a2a3d','KI':'#2e1a3d','ROMBONGAN':'#1a3d2e','OPERASIONAL':'#3d2e1a','KARYAWAN':'#3d1a3d'};
+  const UNTUK_TEXT={'KSI':'var(--accent)','KI':'#c084fc','ROMBONGAN':'var(--accent2)','OPERASIONAL':'var(--warn)','KARYAWAN':'#f0abfc'};
+  tbody.innerHTML=data.map((b,i)=>{
+    const total=b.items.reduce((a,x)=>a+x.jumlah*x.hjual,0);
+    const namaList=b.items.map(x=>x.namaBarang).join(', ');
+    const bg=UNTUK_COLOR[b.untuk]||'var(--surface2)';
+    const tc=UNTUK_TEXT[b.untuk]||'var(--text)';
+    return `<tr>
+      <td>${i+1}</td><td>${fmtDate(b.tanggal)}</td><td>${b.pengambil||'-'}</td>
+      <td><span style="background:${bg};color:${tc};padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700">${b.untuk}</span></td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${namaList}</td>
+      <td>${b.items.length} item</td><td>${rp(total)}</td><td>${b.ket||'-'}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-ghost btn-sm" onclick="showDetailKeluar(${b.id})">👁️</button>
+        <button class="btn btn-warn btn-sm" onclick="editKeluar(${b.id})">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteKeluar(${b.id})">🗑️</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function editKeluar(id) {
+  var trx = db.keluar.find(function(x){ return x.id === id; });
+  if (!trx) return;
+
+  // Kembalikan stok dulu
+  trx.items.forEach(function(item) {
+    var m = db.master.find(function(x){ return x.id == item.barangId; });
+    if (m) m.jumlah += item.jumlah;
+  });
+
+  // Isi form
+  document.getElementById('bk-tanggal').value = trx.tanggal;
+  document.getElementById('bk-pengambil').value = trx.pengambil || '';
+  document.getElementById('bk-untuk').value = trx.untuk || 'KSI';
+  document.getElementById('bk-ket').value = trx.ket || '';
+  document.getElementById('bk-edit-id').value = id;
+
+  // Isi items
+  bkItems = trx.items.map(function(item) {
+    var b = db.master.find(function(x){ return x.id == item.barangId; });
+    return {
+      barangId: item.barangId,
+      namaBarang: item.namaBarang || (b ? b.nama : ''),
+      jumlah: item.jumlah,
+      satuan: item.satuan || (b ? b.satuan : 'PC'),
+      hjual: item.hjual || (b ? b.hjual : 0)
+    };
+  });
+
+  // Hapus dari list sementara
+  db.keluar = db.keluar.filter(function(x){ return x.id !== id; });
+  saveDB();
+
+  showPage('keluar');
+  window.scrollTo({top: 0, behavior: 'smooth'});
+  showToast('✅ Data dimuat, silahkan edit dan simpan!');
+}
+
+function deleteKeluar(id) {
+  if(!confirm('Hapus? Stok dikembalikan.')) return;
+  const old=db.keluar.find(x=>x.id===id);
+  if(old)old.items.forEach(item=>{const m=db.master.find(x=>x.id==item.barangId);if(m)m.jumlah+=item.jumlah;});
+  db.keluar=db.keluar.filter(x=>x.id!==id);
+  saveDB(); renderKeluarTable();
+}
+function showDetailKeluar(id) {
+  const trx=db.keluar.find(x=>x.id===id); if(!trx) return;
+  const total=trx.items.reduce((a,b)=>a+b.jumlah*b.hjual,0);
+  alert(`Detail: ${trx.pengambil} | Untuk: ${trx.untuk}\n${trx.items.map((i,n)=>`${n+1}. ${i.namaBarang} - ${i.jumlah} ${i.satuan} × ${rp(i.hjual)}`).join('\n')}\nTOTAL: ${rp(total)}`);
+}
+function exportKeluarExcel() {
+  const rows=[];
+  db.keluar.forEach(trx=>trx.items.forEach(item=>rows.push({'Tanggal':trx.tanggal,'Pengambil':trx.pengambil||'','Untuk':trx.untuk,'Nama Barang':item.namaBarang,'Jumlah':item.jumlah,'Satuan':item.satuan,'H. Jual':item.hjual,'Total':item.jumlah*item.hjual,'Keterangan':trx.ket||''})));
+  exportToFile(rows,`Keluar_Kantin_${today()}.xlsx`);
+}
+function kirimKeluarWA() {
+  if(!db.keluar.length) return showToast('Tidak ada data!',true);
+  const total=db.keluar.reduce((a,b)=>a+b.items.reduce((c,d)=>c+d.jumlah*d.hjual,0),0);
+  let msg='⬆️ *BARANG KELUAR KANTIN*\n📅 '+today()+'\n━━━━━━━━━━━━━━━━━━━━━━\n';
+  db.keluar.slice(-5).forEach((trx,i)=>{
+    msg+='\n🔧 *Tipe: '+trx.untuk+' — '+trx.pengambil+'*\n';
+    trx.items.forEach((it,j)=>{msg+=(j+1)+'. '+it.namaBarang+' '+it.jumlah+' '+it.satuan+' = *'+rp(it.jumlah*it.hjual)+'*\n';});
+  });
+  msg+='━━━━━━━━━━━━━━━━━━━━━━\n*TOTAL: '+rp(total)+'*';
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+
+// ===== LAPORAN =====
+let _lapTab='keluar';
+function switchLapTab(tab) {
+  _lapTab=tab;
+  ['keluar','masuk','untung'].forEach(t=>{
+    document.getElementById('lap-view-'+t).style.display=t===tab?'':'none';
+    document.getElementById('lap-tab-'+t).className=t===tab?'btn btn-primary btn-sm':'btn btn-ghost btn-sm';
+  });
+  renderLaporan();
+}
+function renderLaporan() {
+  const dari=document.getElementById('lap-dari').value;
+  const sampai=document.getElementById('lap-sampai').value;
+  const untuk=document.getElementById('lap-untuk').value;
+
+  const keluarData=[];
+  db.keluar.forEach(trx=>{
+    if(untuk&&trx.untuk!==untuk) return;
+    if(dari&&trx.tanggal<dari) return;
+    if(sampai&&trx.tanggal>sampai) return;
+    trx.items.forEach(item=>keluarData.push({...item,tanggal:trx.tanggal,pengambil:trx.pengambil||'-',untuk:trx.untuk,ket:trx.ket||''}));
+  });
+
+  const masukData=db.masuk.filter(b=>(!dari||b.tanggal>=dari)&&(!sampai||b.tanggal<=sampai));
+  const totalKeluar=keluarData.reduce((a,b)=>a+b.jumlah*b.hjual,0);
+  const totalMasuk=masukData.reduce((a,b)=>a+b.jumlah*b.hbeli,0);
+  const untung=totalKeluar-totalMasuk;
+
+  document.getElementById('lap-stats').innerHTML=`
+    <div class="stat-card yellow"><div class="label">Total Penjualan</div><div class="value" style="font-size:13px">${rp(totalKeluar)}</div></div>
+    <div class="stat-card warn"><div class="label">Total Pembelian</div><div class="value" style="font-size:13px">${rp(totalMasuk)}</div></div>
+    <div class="stat-card ${untung>=0?'green':'red'}"><div class="label">Keuntungan</div><div class="value" style="font-size:13px">${rp(untung)}</div></div>
+    <div class="stat-card green"><div class="label">Item Keluar</div><div class="value">${keluarData.length}</div></div>
+  `;
+
+  // Render keluar
+  const tbody1=document.getElementById('lap-keluar-tbody');
+  if(!keluarData.length){tbody1.innerHTML='<tr><td colspan="9"><div class="empty-state"><div class="icon">📊</div>Tidak ada data</div></td></tr>';}
+  else tbody1.innerHTML=keluarData.map((r,i)=>`<tr><td>${i+1}</td><td>${fmtDate(r.tanggal)}</td><td>${r.pengambil}</td><td>${r.untuk}</td><td>${r.namaBarang}</td><td>${r.jumlah}</td><td>${r.satuan}</td><td>${rp(r.hjual)}</td><td>${rp(r.jumlah*r.hjual)}</td></tr>`).join('');
+
+  // Render masuk
+  const tbody2=document.getElementById('lap-masuk-tbody');
+  if(!masukData.length){tbody2.innerHTML='<tr><td colspan="9"><div class="empty-state"><div class="icon">📊</div>Tidak ada data</div></td></tr>';}
+  else tbody2.innerHTML=masukData.map((b,i)=>{
+    let ph='-';
+    if(b.perubahanHarga>0) ph=`<span class="harga-naik">▲ +${rp(b.perubahanHarga)}</span>`;
+    else if(b.perubahanHarga<0) ph=`<span class="harga-turun">▼ ${rp(b.perubahanHarga)}</span>`;
+    return `<tr><td>${i+1}</td><td>${fmtDate(b.tanggal)}</td><td>${b.supplier||'-'}</td><td>${b.namaBarang}</td><td>${b.jumlah}</td><td>${b.satuan}</td><td>${rp(b.hbeli)}</td><td>${rp(b.jumlah*b.hbeli)}</td><td>${ph}</td></tr>`;
+  }).join('');
+
+  // Rekap keuntungan per barang
+  const byBarang={};
+  keluarData.forEach(r=>{
+    if(!byBarang[r.namaBarang]) byBarang[r.namaBarang]={nama:r.namaBarang,totalKeluar:0,hjual:r.hjual,hbeli:0};
+    byBarang[r.namaBarang].totalKeluar+=r.jumlah;
+    byBarang[r.namaBarang].hjual=r.hjual;
+  });
+  db.master.forEach(m=>{if(byBarang[m.nama]) byBarang[m.nama].hbeli=m.hbeli;});
+  const tbody3=document.getElementById('lap-untung-tbody');
+  const untungData=Object.values(byBarang);
+  if(!untungData.length){tbody3.innerHTML='<tr><td colspan="9"><div class="empty-state"><div class="icon">💰</div>Tidak ada data</div></td></tr>';}
+  else tbody3.innerHTML=untungData.map((b,i)=>{
+    const omzet=b.totalKeluar*b.hjual;
+    const modal=b.totalKeluar*b.hbeli;
+    const profit=omzet-modal;
+    const margin=omzet>0?Math.round(profit/omzet*100)+'%':'-';
+    return `<tr><td>${i+1}</td><td>${b.nama}</td><td>${b.totalKeluar}</td><td>${rp(b.hjual)}</td><td>${rp(omzet)}</td><td>${rp(b.hbeli)}</td><td>${rp(modal)}</td><td style="color:${profit>=0?'var(--accent2)':'var(--danger)'}"><strong>${rp(profit)}</strong></td><td>${margin}</td></tr>`;
+  }).join('');
+}
+function exportLaporanExcel() {
+  const dari=document.getElementById('lap-dari').value;
+  const sampai=document.getElementById('lap-sampai').value;
+  const rows=[];
+  db.keluar.forEach(trx=>{
+    if(dari&&trx.tanggal<dari) return;
+    if(sampai&&trx.tanggal>sampai) return;
+    trx.items.forEach(item=>rows.push({'Tanggal':trx.tanggal,'Pengambil':trx.pengambil||'','Untuk':trx.untuk,'Nama Barang':item.namaBarang,'Jumlah':item.jumlah,'H. Jual':item.hjual,'Total':item.jumlah*item.hjual}));
+  });
+  exportToFile(rows,`Laporan_Kantin_${today()}.xlsx`);
+}
+function kirimLaporanWA() {
+  const dari=document.getElementById('lap-dari').value;
+  const sampai=document.getElementById('lap-sampai').value;
+  let totalK=0,totalM=0;
+  db.keluar.forEach(trx=>{if((!dari||trx.tanggal>=dari)&&(!sampai||trx.tanggal<=sampai))trx.items.forEach(i=>totalK+=i.jumlah*i.hjual);});
+  db.masuk.forEach(b=>{if((!dari||b.tanggal>=dari)&&(!sampai||b.tanggal<=sampai))totalM+=b.jumlah*b.hbeli;});
+  const untung=totalK-totalM;
+  let msg='📊 *LAPORAN KANTIN*\n';
+  msg+='📅 '+(dari?fmtDate(dari):'-')+' s/d '+(sampai?fmtDate(sampai):'-')+'\n';
+  msg+='━━━━━━━━━━━━━━━━━━━━━━\n';
+  msg+='💰 Total Penjualan : *'+rp(totalK)+'*\n';
+  msg+='🛒 Total Pembelian : *'+rp(totalM)+'*\n';
+  msg+='📈 Keuntungan      : *'+rp(untung)+'*\n';
+  msg+='━━━━━━━━━━━━━━━━━━━━━━';
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+function cetakLaporan() {
+  const dari=document.getElementById('lap-dari').value;
+  const sampai=document.getElementById('lap-sampai').value;
+  const rows=[];
+  let totalK=0;
+  db.keluar.forEach(trx=>{
+    if(dari&&trx.tanggal<dari) return;
+    if(sampai&&trx.tanggal>sampai) return;
+    trx.items.forEach(item=>{
+      const t=item.jumlah*item.hjual;
+      totalK+=t;
+      rows.push({tanggal:trx.tanggal,pengambil:trx.pengambil||'-',untuk:trx.untuk,nama:item.namaBarang,jml:item.jumlah,sat:item.satuan,hj:item.hjual,total:t});
+    });
+  });
+  let html='<h2 style="text-align:center">LAPORAN KANTIN</h2><p style="text-align:center">'+fmtDate(dari)+' s/d '+fmtDate(sampai)+'</p><hr>';
+  html+='<table border="1" cellpadding="5" style="width:100%;border-collapse:collapse;font-size:11px">';
+  html+='<tr style="background:#f0f0f0"><th>No</th><th>Tgl</th><th>Pengambil</th><th>Tipe</th><th>Barang</th><th>Jml</th><th>H.Jual</th><th>Total</th></tr>';
+  rows.forEach((r,i)=>{html+=`<tr><td>${i+1}</td><td>${fmtDate(r.tanggal)}</td><td>${r.pengambil}</td><td>${r.untuk}</td><td>${r.nama}</td><td>${r.jml} ${r.sat}</td><td>${rp(r.hj)}</td><td>${rp(r.total)}</td></tr>`;});
+  html+=`<tr style="font-weight:bold;background:#f0f0f0"><td colspan="7">TOTAL</td><td>${rp(totalK)}</td></tr></table>`;
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body style="font-family:Arial;font-size:12px;margin:20px">${html}
+<!-- ===== RIWAYAT HARGA ===== -->
+<div id="page-harga" class="page">
+  <div class="page-header">
+    <h2>📈 Riwayat Harga</h2>
+    <p>Pantau perubahan harga beli per barang — deteksi kapan naik & turun</p>
+  </div>
+
+  <div class="stats-row" id="harga-stats"></div>
+
+  <div class="card">
+    <div class="search-bar">
+      <input id="harga-search" placeholder="🔍 Cari nama barang..." oninput="renderHargaTable()" style="max-width:280px">
+      <select id="harga-filter" onchange="renderHargaTable()" style="max-width:160px">
+        <option value="">Semua Barang</option>
+        <option value="naik">🔴 Pernah Naik</option>
+        <option value="turun">🟢 Pernah Turun</option>
+        <option value="stabil">⚪ Stabil</option>
+      </select>
+      <button class="btn btn-success btn-sm" onclick="exportHargaExcel()">📥 Export Excel</button>
+      <button class="btn btn-warn btn-sm" onclick="kirimHargaWA()">💬 Kirim WA</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Nama Barang</th>
+            <th>Satuan</th>
+            <th>H. Beli Awal</th>
+            <th>H. Beli Sekarang</th>
+            <th>Total Perubahan</th>
+            <th>Naik</th>
+            <th>Turun</th>
+            <th>Trend</th>
+            <th>Detail</th>
+          </tr>
+        </thead>
+        <tbody id="harga-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal Detail Riwayat -->
+  <div class="modal-overlay" id="harga-modal">
+    <div class="modal" style="max-width:600px">
+      <div class="modal-title" id="harga-modal-title">📈 Riwayat Harga</div>
+      <div id="harga-modal-content"></div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="document.getElementById('harga-modal').classList.remove('open')">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== KELOLA AKUN ===== -->
+<div id="page-akun" class="page">
+  <div class="page-header">
+    <h2>👥 Kelola Akun</h2>
+    <p>Tambah, ubah, atau hapus akun pengguna kantin</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#3d2e00">➕</span> Tambah / Edit Akun</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Username *</label>
+        <input id="ak-user" placeholder="Contoh: iyan, budi" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Password *</label>
+        <input id="ak-pass" type="password" placeholder="Minimal 4 karakter">
+      </div>
+      <div class="form-group">
+        <label>Role *</label>
+        <select id="ak-role">
+          <option value="admin">👑 Admin</option>
+          <option value="anggota">👤 Anggota</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Nama Tampil</label>
+        <input id="ak-label" placeholder="Contoh: Iyan (Admin)">
+      </div>
+    </div>
+    <input type="hidden" id="ak-edit-key">
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveAkunKantin()">💾 Simpan Akun</button>
+      <button class="btn btn-ghost" onclick="resetAkunKantinForm()">↺ Reset</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#1a3d2e">📋</span> Daftar Akun</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Username</th><th>Nama Tampil</th><th>Role</th><th>Opsi</th></tr>
+        </thead>
+        <tbody id="akun-kantin-tbody"></tbody>
+      </table>
+    </div>
+    <p style="margin-top:10px;font-size:11px;color:var(--muted)">⚠️ Akun <strong>admin</strong> tidak bisa dihapus.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#2e1a3d">🔑</span> Ganti Password Saya</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Password Lama</label>
+        <input id="cp-lama" type="password" placeholder="Password saat ini">
+      </div>
+      <div class="form-group">
+        <label>Password Baru</label>
+        <input id="cp-baru" type="password" placeholder="Password baru">
+      </div>
+      <div class="form-group">
+        <label>Konfirmasi Password Baru</label>
+        <input id="cp-konfirm" type="password" placeholder="Ulangi password baru">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-warn" onclick="gantiPasswordKantin()">🔑 Ganti Password</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== QR / SCAN ===== -->
+<div id="page-qr" class="page">
+  <div class="page-header">
+    <h2>📷 Scan & QR Code</h2>
+    <p>Scan barcode/QR barang atau cetak label QR untuk semua item</p>
+  </div>
+  <div class="card">
+    <div class="card-title">📷 Scanner Kamera</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="openScanner('info')">📷 Buka Kamera</button>
+      <button class="btn btn-ghost" onclick="openScanner('masuk')">⬇️ Scan → Input Masuk</button>
+      <button class="btn btn-success" onclick="openScanner('keluar')">⬆️ Scan → Input Keluar</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🏷️ Generate QR per Barang</div>
+    <div class="search-bar">
+      <input id="qr-search" placeholder="🔍 Cari barang..." oninput="renderQRGrid()" style="max-width:260px">
+      <button class="btn btn-primary btn-sm" onclick="printAllQRItems()">🖨️ Cetak Semua</button>
+    </div>
+    <div id="qr-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px"></div>
+  </div>
+</div>
+
+
+<!-- MODAL SCANNER -->
+<div class="modal-overlay" id="scanner-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">📷 Scan Barcode / QR Code</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Arahkan kamera ke barcode atau QR Code barang</p>
+    <div id="qr-reader-modal" style="width:100%;border-radius:10px;overflow:hidden;min-height:200px"></div>
+    <div id="scan-result-modal" style="margin-top:12px;padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;display:none"></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" onclick="stopScanner();document.getElementById('scanner-modal').classList.remove('open')">⏹️ Stop & Tutup</button>
+    </div>
+  </div>
+</div>
+
+</body></html>`);
+  w.document.close(); setTimeout(()=>w.print(),500);
+}
+
+// ===== NOTA =====
+let _notaRows=[];
+function toggleNotaMode() {
+  const m=document.getElementById('nota-mode').value;
+  document.getElementById('nota-tgl-wrap').style.display=m==='harian'?'':'none';
+  document.getElementById('nota-bln-wrap').style.display=m==='bulanan'?'':'none';
+  document.getElementById('nota-thn-wrap').style.display=m==='bulanan'?'':'none';
+}
+function generateNota() {
+  const untuk=document.getElementById('nota-untuk').value;
+  const mode=document.getElementById('nota-mode').value;
+  const tgl=document.getElementById('nota-tgl').value;
+  const bln=document.getElementById('nota-bln').value;
+  const thn=document.getElementById('nota-thn').value;
+  _notaRows=[];
+  db.keluar.forEach(trx=>{
+    if(untuk&&trx.untuk!==untuk) return;
+    if(mode==='harian'&&tgl&&trx.tanggal!==tgl) return;
+    if(mode==='bulanan'){if(bln&&!trx.tanggal.includes('-'+bln+'-'))return;if(thn&&!trx.tanggal.startsWith(thn))return;}
+    trx.items.forEach(function(item){
+      _notaRows.push({
+        barangId: item.barangId,
+        namaBarang: item.namaBarang,
+        jumlah: item.jumlah,
+        satuan: item.satuan,
+        hjual: item.hjual,
+        tanggal: trx.tanggal,
+        pengambil: trx.pengambil || '-',
+        untuk: trx.untuk,
+        subrombongan: trx.subrombongan || '',
+        ket: trx.ket || ''
+      });
+    });
+  });
+  if(!_notaRows.length){
+    var info = 'Tidak ada data untuk filter ini.\n\n';
+    info += 'Total data keluar: ' + db.keluar.length + '\n';
+    if(db.keluar.length > 0) {
+      info += 'Contoh data: ' + db.keluar[0].tanggal + ' | ' + db.keluar[0].untuk + ' | ' + (db.keluar[0].pengambil||'-') + '\n';
+      info += '\nCoba ganti filter:\n- Untuk: Semua\n- Tanggal: ' + db.keluar[0].tanggal.split('-').reverse().join('/');
+    }
+    document.getElementById('nota-preview').textContent=info;
+    return;
+  }
+  const total=_notaRows.reduce((a,b)=>a+b.jumlah*b.hjual,0);
+  const periodeLabel=mode==='harian'?fmtDate(tgl):`${bln}/${thn}`;
+  const untukLabel=untuk||'SEMUA';
+  let nota='';
+  nota+=`╔══════════════════════════════════╗\n`;
+  nota+=`║         NOTA KANTIN              ║\n`;
+  nota+=`╚══════════════════════════════════╝\n`;
+  nota+=`Untuk  : ${untukLabel}\n`;
+  nota+=`Periode: ${periodeLabel}\n`;
+  nota+=`Cetak  : ${today()}\n`;
+  nota+=`──────────────────────────────────\n`;
+  const byTrx={};
+  _notaRows.forEach(r=>{
+    const key=r.tanggal+'_'+r.pengambil+'_'+r.untuk;
+    if(!byTrx[key]) byTrx[key]={pengambil:r.pengambil,untuk:r.untuk,tanggal:r.tanggal,ket:r.ket,items:[]};
+    byTrx[key].items.push(r);
+  });
+  let no=1;
+  Object.values(byTrx).forEach(trx=>{
+    nota+=`\nTgl    : ${fmtDate(trx.tanggal)}\n`;
+    nota+=`Ambil  : ${trx.pengambil} (${trx.untuk})\n`;
+    if(trx.ket&&trx.ket!=='-') nota+=`Ket    : ${trx.ket}\n`;
+    nota+=`──────────────────────────────────\n`;
+    trx.items.forEach(r=>{
+      const nm=r.namaBarang.substring(0,18).padEnd(19);
+      const qty=String(r.jumlah).padStart(4);
+      const tot=rp(r.jumlah*r.hjual).padStart(14);
+      nota+=`${no++} ${nm}${qty}${tot}\n`;
+    });
+  });
+  nota+=`\n══════════════════════════════════\n`;
+  nota+=`TOTAL ITEM : ${_notaRows.length}\n`;
+  nota+=`TOTAL      : ${rp(total)}\n`;
+  nota+=`══════════════════════════════════\n`;
+  nota+=`\n       Tanda Tangan\n\n\n`;
+  nota+=`       ________________________`;
+  document.getElementById('nota-preview').textContent=nota;
+}
+function exportNotaExcel() {
+  if(!_notaRows.length) return showToast('Generate nota dulu!',true);
+  const data=_notaRows.map((r,i)=>({'No':i+1,'Tanggal':r.tanggal,'Pengambil':r.pengambil,'Untuk':r.untuk,'Nama Barang':r.namaBarang,'Jumlah':r.jumlah,'Satuan':r.satuan,'H. Jual':r.hjual,'Total':r.jumlah*r.hjual}));
+  exportToFile(data,`Nota_Kantin_${today()}.xlsx`);
+}
+function kirimNotaWA() {
+  if(!_notaRows.length) return showToast('Generate nota dulu!',true);
+  window.open('https://wa.me/?text='+encodeURIComponent(document.getElementById('nota-preview').textContent),'_blank');
+}
+function cetakNota() {
+  if(!_notaRows.length) return showToast('Generate nota dulu!',true);
+  const content=document.getElementById('nota-preview').textContent;
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{font-family:'Courier New',monospace;font-size:12px;margin:20px;white-space:pre-wrap}</style></head><body>${content}
+<!-- ===== RIWAYAT HARGA ===== -->
+<div id="page-harga" class="page">
+  <div class="page-header">
+    <h2>📈 Riwayat Harga</h2>
+    <p>Pantau perubahan harga beli per barang — deteksi kapan naik & turun</p>
+  </div>
+
+  <div class="stats-row" id="harga-stats"></div>
+
+  <div class="card">
+    <div class="search-bar">
+      <input id="harga-search" placeholder="🔍 Cari nama barang..." oninput="renderHargaTable()" style="max-width:280px">
+      <select id="harga-filter" onchange="renderHargaTable()" style="max-width:160px">
+        <option value="">Semua Barang</option>
+        <option value="naik">🔴 Pernah Naik</option>
+        <option value="turun">🟢 Pernah Turun</option>
+        <option value="stabil">⚪ Stabil</option>
+      </select>
+      <button class="btn btn-success btn-sm" onclick="exportHargaExcel()">📥 Export Excel</button>
+      <button class="btn btn-warn btn-sm" onclick="kirimHargaWA()">💬 Kirim WA</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Nama Barang</th>
+            <th>Satuan</th>
+            <th>H. Beli Awal</th>
+            <th>H. Beli Sekarang</th>
+            <th>Total Perubahan</th>
+            <th>Naik</th>
+            <th>Turun</th>
+            <th>Trend</th>
+            <th>Detail</th>
+          </tr>
+        </thead>
+        <tbody id="harga-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal Detail Riwayat -->
+  <div class="modal-overlay" id="harga-modal">
+    <div class="modal" style="max-width:600px">
+      <div class="modal-title" id="harga-modal-title">📈 Riwayat Harga</div>
+      <div id="harga-modal-content"></div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="document.getElementById('harga-modal').classList.remove('open')">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== KELOLA AKUN ===== -->
+<div id="page-akun" class="page">
+  <div class="page-header">
+    <h2>👥 Kelola Akun</h2>
+    <p>Tambah, ubah, atau hapus akun pengguna kantin</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#3d2e00">➕</span> Tambah / Edit Akun</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Username *</label>
+        <input id="ak-user" placeholder="Contoh: iyan, budi" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Password *</label>
+        <input id="ak-pass" type="password" placeholder="Minimal 4 karakter">
+      </div>
+      <div class="form-group">
+        <label>Role *</label>
+        <select id="ak-role">
+          <option value="admin">👑 Admin</option>
+          <option value="anggota">👤 Anggota</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Nama Tampil</label>
+        <input id="ak-label" placeholder="Contoh: Iyan (Admin)">
+      </div>
+    </div>
+    <input type="hidden" id="ak-edit-key">
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveAkunKantin()">💾 Simpan Akun</button>
+      <button class="btn btn-ghost" onclick="resetAkunKantinForm()">↺ Reset</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#1a3d2e">📋</span> Daftar Akun</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Username</th><th>Nama Tampil</th><th>Role</th><th>Opsi</th></tr>
+        </thead>
+        <tbody id="akun-kantin-tbody"></tbody>
+      </table>
+    </div>
+    <p style="margin-top:10px;font-size:11px;color:var(--muted)">⚠️ Akun <strong>admin</strong> tidak bisa dihapus.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#2e1a3d">🔑</span> Ganti Password Saya</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Password Lama</label>
+        <input id="cp-lama" type="password" placeholder="Password saat ini">
+      </div>
+      <div class="form-group">
+        <label>Password Baru</label>
+        <input id="cp-baru" type="password" placeholder="Password baru">
+      </div>
+      <div class="form-group">
+        <label>Konfirmasi Password Baru</label>
+        <input id="cp-konfirm" type="password" placeholder="Ulangi password baru">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-warn" onclick="gantiPasswordKantin()">🔑 Ganti Password</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== QR / SCAN ===== -->
+<div id="page-qr" class="page">
+  <div class="page-header">
+    <h2>📷 Scan & QR Code</h2>
+    <p>Scan barcode/QR barang atau cetak label QR untuk semua item</p>
+  </div>
+  <div class="card">
+    <div class="card-title">📷 Scanner Kamera</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="openScanner('info')">📷 Buka Kamera</button>
+      <button class="btn btn-ghost" onclick="openScanner('masuk')">⬇️ Scan → Input Masuk</button>
+      <button class="btn btn-success" onclick="openScanner('keluar')">⬆️ Scan → Input Keluar</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🏷️ Generate QR per Barang</div>
+    <div class="search-bar">
+      <input id="qr-search" placeholder="🔍 Cari barang..." oninput="renderQRGrid()" style="max-width:260px">
+      <button class="btn btn-primary btn-sm" onclick="printAllQRItems()">🖨️ Cetak Semua</button>
+    </div>
+    <div id="qr-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px"></div>
+  </div>
+</div>
+
+
+<!-- MODAL SCANNER -->
+<div class="modal-overlay" id="scanner-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">📷 Scan Barcode / QR Code</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Arahkan kamera ke barcode atau QR Code barang</p>
+    <div id="qr-reader-modal" style="width:100%;border-radius:10px;overflow:hidden;min-height:200px"></div>
+    <div id="scan-result-modal" style="margin-top:12px;padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;display:none"></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" onclick="stopScanner();document.getElementById('scanner-modal').classList.remove('open')">⏹️ Stop & Tutup</button>
+    </div>
+  </div>
+</div>
+
+</body></html>`);
+  w.document.close(); setTimeout(()=>w.print(),500);
+}
+
+
+
+// ===== RIWAYAT HARGA =====
+function buildHargaData() {
+  // Ambil semua riwayat harga dari transaksi masuk
+  const hargaMap = {};
+  
+  // Sort masuk by tanggal
+  const sortedMasuk = [...db.masuk].sort((a,b) => a.tanggal.localeCompare(b.tanggal));
+  
+  sortedMasuk.forEach(trx => {
+    const key = trx.barangId;
+    if (!hargaMap[key]) {
+      const b = db.master.find(x => x.id == key);
+      hargaMap[key] = {
+        id: key,
+        nama: trx.namaBarang,
+        satuan: trx.satuan,
+        hargaAwal: trx.hbeli,
+        hargaSekarang: trx.hbeli,
+        history: [],
+        naik: 0,
+        turun: 0
+      };
+    }
+    const prev = hargaMap[key].hargaSekarang;
+    if (trx.hbeli !== prev) {
+      const selisih = trx.hbeli - prev;
+      const pct = prev > 0 ? Math.round(selisih/prev*100) : 0;
+      hargaMap[key].history.push({
+        tanggal: trx.tanggal,
+        hargaLama: prev,
+        hargaBaru: trx.hbeli,
+        selisih, pct,
+        tipe: selisih > 0 ? 'naik' : 'turun',
+        supplier: trx.supplier || '-'
+      });
+      if (selisih > 0) hargaMap[key].naik++;
+      else hargaMap[key].turun++;
+    }
+    hargaMap[key].hargaSekarang = trx.hbeli;
+  });
+
+  // Update harga sekarang dari master
+  db.master.forEach(b => {
+    if (hargaMap[b.id]) {
+      hargaMap[b.id].hargaSekarang = b.hbeli;
+      hargaMap[b.id].nama = b.nama;
+      hargaMap[b.id].satuan = b.satuan;
+    }
+  });
+
+  return Object.values(hargaMap);
+}
+
+function renderHargaTable() {
+  const q = (document.getElementById('harga-search')||{value:''}).value.toLowerCase();
+  const filter = (document.getElementById('harga-filter')||{value:''}).value;
+  
+  let data = buildHargaData();
+  if (q) data = data.filter(b => b.nama.toLowerCase().includes(q));
+  if (filter === 'naik') data = data.filter(b => b.naik > 0);
+  if (filter === 'turun') data = data.filter(b => b.turun > 0);
+  if (filter === 'stabil') data = data.filter(b => b.naik === 0 && b.turun === 0);
+
+  // Stats
+  const totalNaik = data.filter(b => b.naik > 0).length;
+  const totalTurun = data.filter(b => b.turun > 0).length;
+  const totalStabil = data.filter(b => b.naik === 0 && b.turun === 0).length;
+  const avgKenaikan = data.length > 0 ? 
+    Math.round(data.filter(b=>b.hargaSekarang>b.hargaAwal).reduce((a,b)=>a+(b.hargaSekarang-b.hargaAwal)/b.hargaAwal*100,0)/Math.max(1,data.filter(b=>b.hargaSekarang>b.hargaAwal).length)) : 0;
+
+  document.getElementById('harga-stats').innerHTML = `
+    <div class="stat-card red"><div class="label">🔴 Harga Naik</div><div class="value">${totalNaik}</div></div>
+    <div class="stat-card green"><div class="label">🟢 Harga Turun</div><div class="value">${totalTurun}</div></div>
+    <div class="stat-card yellow"><div class="label">⚪ Stabil</div><div class="value">${totalStabil}</div></div>
+    <div class="stat-card warn"><div class="label">Rata² Kenaikan</div><div class="value">${avgKenaikan}%</div></div>
+  `;
+
+  const tbody = document.getElementById('harga-tbody');
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="10"><div class="empty-state"><div class="icon">📈</div>Belum ada riwayat harga</div></td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.map((b, i) => {
+    const totalPerubahan = b.hargaSekarang - b.hargaAwal;
+    const pctTotal = b.hargaAwal > 0 ? Math.round(totalPerubahan/b.hargaAwal*100) : 0;
+    const trendIcon = b.naik > b.turun ? '🔴 Cenderung Naik' :
+                      b.turun > b.naik ? '🟢 Cenderung Turun' :
+                      b.history.length === 0 ? '⚪ Stabil' : '🟡 Fluktuatif';
+    const totalWarna = totalPerubahan > 0 ? 'color:var(--danger)' : totalPerubahan < 0 ? 'color:var(--accent2)' : 'color:var(--muted)';
+    
+    return `<tr>
+      <td>${i+1}</td>
+      <td><strong>${b.nama}</strong></td>
+      <td>${b.satuan}</td>
+      <td>${rp(b.hargaAwal)}</td>
+      <td><strong>${rp(b.hargaSekarang)}</strong></td>
+      <td style="${totalWarna}"><strong>${totalPerubahan >= 0 ? '+' : ''}${rp(totalPerubahan)} (${pctTotal >= 0 ? '+' : ''}${pctTotal}%)</strong></td>
+      <td><span class="badge badge-red">${b.naik}x</span></td>
+      <td><span class="badge badge-green">${b.turun}x</span></td>
+      <td style="font-size:12px">${trendIcon}</td>
+      <td>
+        ${b.history.length > 0 ? 
+          `<button class="btn btn-ghost btn-sm" onclick="showDetailHarga(${b.id})">📋 ${b.history.length} perubahan</button>` : 
+          '<span style="color:var(--muted);font-size:11px">Tidak ada</span>'}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function showDetailHarga(barangId) {
+  const data = buildHargaData();
+  const b = data.find(x => x.id == barangId);
+  if (!b) return;
+
+  document.getElementById('harga-modal-title').textContent = '📈 Riwayat Harga: ' + b.nama;
+  
+  if (!b.history.length) {
+    document.getElementById('harga-modal-content').innerHTML = '<div class="empty-state"><div class="icon">📈</div>Tidak ada perubahan harga</div>';
+  } else {
+    const totalPerubahan = b.hargaSekarang - b.hargaAwal;
+    const pctTotal = b.hargaAwal > 0 ? Math.round(totalPerubahan/b.hargaAwal*100) : 0;
+    
+    document.getElementById('harga-modal-content').innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px">
+        <div style="background:var(--surface2);border-radius:8px;padding:10px;text-align:center">
+          <div style="font-size:11px;color:var(--muted)">Harga Awal</div>
+          <div style="font-weight:700;color:var(--accent)">${rp(b.hargaAwal)}</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:8px;padding:10px;text-align:center">
+          <div style="font-size:11px;color:var(--muted)">Harga Sekarang</div>
+          <div style="font-weight:700;color:var(--accent2)">${rp(b.hargaSekarang)}</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:8px;padding:10px;text-align:center">
+          <div style="font-size:11px;color:var(--muted)">Total Perubahan</div>
+          <div style="font-weight:700;color:${totalPerubahan>=0?'var(--danger)':'var(--accent2)'}">${totalPerubahan>=0?'+':''}${pctTotal}%</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Tanggal</th><th>Harga Lama</th><th>Harga Baru</th><th>Selisih</th><th>%</th><th>Status</th><th>Supplier</th></tr>
+          </thead>
+          <tbody>
+            ${[...b.history].reverse().map(h => `<tr>
+              <td>${fmtDate(h.tanggal)}</td>
+              <td>${rp(h.hargaLama)}</td>
+              <td><strong>${rp(h.hargaBaru)}</strong></td>
+              <td style="color:${h.selisih>0?'var(--danger)':'var(--accent2)'}"><strong>${h.selisih>0?'+':''}${rp(h.selisih)}</strong></td>
+              <td style="color:${h.pct>0?'var(--danger)':'var(--accent2)'}"><strong>${h.pct>0?'+':''}${h.pct}%</strong></td>
+              <td>${h.tipe==='naik'?'<span class="badge badge-red">🔴 NAIK</span>':'<span class="badge badge-green">🟢 TURUN</span>'}</td>
+              <td style="font-size:12px">${h.supplier}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+  document.getElementById('harga-modal').classList.add('open');
+}
+
+function exportHargaExcel() {
+  const data = buildHargaData();
+  if (!data.length) return showToast('Tidak ada data!', true);
+  const rows = [];
+  data.forEach(b => {
+    if (b.history.length === 0) {
+      rows.push({'Nama Barang': b.nama, 'Satuan': b.satuan, 'Tanggal': '-', 'Harga Lama': b.hargaAwal, 'Harga Baru': b.hargaSekarang, 'Selisih': 0, '%': '0%', 'Status': 'Stabil', 'Supplier': '-'});
+    } else {
+      b.history.forEach(h => {
+        rows.push({'Nama Barang': b.nama, 'Satuan': b.satuan, 'Tanggal': h.tanggal, 'Harga Lama': h.hargaLama, 'Harga Baru': h.hargaBaru, 'Selisih': h.selisih, '%': (h.pct>0?'+':'')+h.pct+'%', 'Status': h.tipe==='naik'?'NAIK':'TURUN', 'Supplier': h.supplier});
+      });
+    }
+  });
+  exportToFile(rows, 'Riwayat_Harga_Kantin_' + today() + '.xlsx');
+}
+
+function kirimHargaWA() {
+  const data = buildHargaData();
+  const naikItems = data.filter(b => b.naik > 0);
+  if (!naikItems.length) return showToast('Tidak ada perubahan harga!', true);
+  
+  let msg = '📈 *RIWAYAT HARGA KANTIN*';
+  msg += '📅 ' + today() + '';
+  msg += '━━━━━━━━━━━━━━━━━━━━━━';
+  msg += '🔴 *BARANG YANG NAIK HARGA:*';
+  
+  naikItems.forEach((b, i) => {
+    const totalPct = b.hargaAwal > 0 ? Math.round((b.hargaSekarang-b.hargaAwal)/b.hargaAwal*100) : 0;
+    msg += (i+1) + '. *' + b.nama + '*';
+    msg += '   ' + rp(b.hargaAwal) + ' → ' + rp(b.hargaSekarang);
+    msg += ' (+' + totalPct + '%)';
+    if (b.history.length > 0) {
+      const last = b.history[b.history.length-1];
+      msg += '   Terakhir naik: ' + fmtDate(last.tanggal) + '';
+    }
+  });
+  
+  msg += '━━━━━━━━━━━━━━━━━━━━━━';
+  msg += '*Total ' + naikItems.length + ' barang naik harga*';
+  
+  window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+}
+
+
+// ===== KELOLA AKUN KANTIN =====
+function saveAkunKantin() {
+  const username = document.getElementById('ak-user').value.trim().toLowerCase();
+  const pass = document.getElementById('ak-pass').value;
+  const role = document.getElementById('ak-role').value;
+  const label = document.getElementById('ak-label').value.trim();
+  const editKey = document.getElementById('ak-edit-key').value;
+
+  if (!username) return showToast('Username wajib diisi!', true);
+  if (!pass || pass.length < 4) return showToast('Password minimal 4 karakter!', true);
+  if (!/^[a-z0-9_]+$/.test(username)) return showToast('Username hanya huruf kecil, angka, underscore!', true);
+
+  const icon = role === 'admin' ? '👑' : '👤';
+  USERS_KANTIN[username] = {
+    pass: pass,
+    role: role,
+    label: label || (icon + ' ' + username)
+  };
+
+  // Simpan ke localStorage
+  localStorage.setItem('kantin_users', JSON.stringify(USERS_KANTIN));
+
+  // Sync ke Firebase
+  if (_firebaseReady && fireDB) {
+    fireDB.ref(DB_PATH + '/users/' + username).set(USERS_KANTIN[username]);
+  }
+
+  resetAkunKantinForm();
+  renderAkunKantinTable();
+  showToast('✅ Akun ' + username + ' berhasil disimpan!');
+}
+
+function resetAkunKantinForm() {
+  document.getElementById('ak-user').value = '';
+  document.getElementById('ak-pass').value = '';
+  document.getElementById('ak-role').value = 'anggota';
+  document.getElementById('ak-label').value = '';
+  document.getElementById('ak-edit-key').value = '';
+}
+
+function editAkunKantin(username) {
+  const u = USERS_KANTIN[username]; if (!u) return;
+  document.getElementById('ak-user').value = username;
+  document.getElementById('ak-pass').value = u.pass;
+  document.getElementById('ak-role').value = u.role;
+  document.getElementById('ak-label').value = u.label || '';
+  document.getElementById('ak-edit-key').value = username;
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+function deleteAkunKantin(username) {
+  if (username === 'admin') return showToast('Akun admin tidak bisa dihapus!', true);
+  if (username === _currentUser) return showToast('Tidak bisa hapus akun yang sedang login!', true);
+  const adminCount = Object.values(USERS_KANTIN).filter(u => u.role === 'admin').length;
+  if (USERS_KANTIN[username].role === 'admin' && adminCount <= 1) {
+    return showToast('Minimal harus ada 1 Admin!', true);
+  }
+  if (!confirm('Hapus akun ' + username + '?')) return;
+  delete USERS_KANTIN[username];
+  localStorage.setItem('kantin_users', JSON.stringify(USERS_KANTIN));
+  if (_firebaseReady && fireDB) {
+    fireDB.ref(DB_PATH + '/users/' + username).remove();
+  }
+  renderAkunKantinTable();
+  showToast('🗑️ Akun ' + username + ' dihapus.');
+}
+
+function gantiPasswordKantin() {
+  const lama = document.getElementById('cp-lama').value;
+  const baru = document.getElementById('cp-baru').value;
+  const konfirm = document.getElementById('cp-konfirm').value;
+  if (!_currentUser) return;
+  if (USERS_KANTIN[_currentUser].pass !== lama) return showToast('Password lama salah!', true);
+  if (baru.length < 4) return showToast('Password baru minimal 4 karakter!', true);
+  if (baru !== konfirm) return showToast('Konfirmasi password tidak cocok!', true);
+  USERS_KANTIN[_currentUser].pass = baru;
+  localStorage.setItem('kantin_users', JSON.stringify(USERS_KANTIN));
+  if (_firebaseReady && fireDB) {
+    fireDB.ref(DB_PATH + '/users/' + _currentUser + '/pass').set(baru);
+  }
+  document.getElementById('cp-lama').value = '';
+  document.getElementById('cp-baru').value = '';
+  document.getElementById('cp-konfirm').value = '';
+  showToast('✅ Password berhasil diubah!');
+}
+
+function renderAkunKantinTable() {
+  const tbody = document.getElementById('akun-kantin-tbody');
+  if (!tbody) return;
+  const entries = Object.entries(USERS_KANTIN);
+  if (!entries.length) {
+    tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><div class="icon">👥</div>Belum ada akun</div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = entries.map(function(entry, i) {
+    var username = entry[0]; var u = entry[1];
+    var roleBg = u.role==='admin' ? '#3d2e00' : '#1a3d2e';
+    var roleColor = u.role==='admin' ? 'var(--accent)' : 'var(--accent2)';
+    var roleLabel = u.role==='admin' ? '👑 Admin' : '👤 Anggota';
+    var deleteBtn = username !== 'admin' 
+      ? '<button class="btn btn-danger btn-sm" onclick="deleteAkunKantin(\'' + username + '\')">🗑️</button>'
+      : '<span style="color:var(--muted);font-size:11px">terlindungi</span>';
+    return '<tr>' +
+      '<td>' + (i+1) + '</td>' +
+      '<td><strong>' + username + '</strong></td>' +
+      '<td>' + (u.label||'-') + '</td>' +
+      '<td><span style="background:' + roleBg + ';color:' + roleColor + ';padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700">' + roleLabel + '</span></td>' +
+      '<td style="white-space:nowrap">' +
+        '<button class="btn btn-ghost btn-sm" onclick="editAkunKantin(\'' + username + '\')">✏️</button> ' +
+        deleteBtn +
+      '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+function loadAkunFromCloud() {
+  if (!_firebaseReady || !fireDB) return;
+  fireDB.ref(DB_PATH + '/users').on('value', snap => {
+    const val = snap.val();
+    if (val) {
+      Object.keys(val).forEach(k => { USERS_KANTIN[k] = val[k]; });
+      localStorage.setItem('kantin_users', JSON.stringify(USERS_KANTIN));
+      renderAkunKantinTable();
+    }
+  });
+}
+
+// ===== FIREBASE SYNC =====
+function startFirebaseSync() {
+  if(!_firebaseReady||!fireDB) return;
+  fireDB.ref('.info/connected').on('value',snap=>updateSyncStatus(snap.val()?'online':'offline'));
+  fireDB.ref(DB_PATH+'/master').on('value',snap=>{const v=snap.val();if(v){db.master=Array.isArray(v)?v:Object.values(v);localStorage.setItem('kantin_master',JSON.stringify(db.master));renderMasterStats();renderMasterTable();updateInfoBar();}});
+  fireDB.ref(DB_PATH+'/masuk').on('value',snap=>{const v=snap.val();if(v){db.masuk=Array.isArray(v)?v:Object.values(v);localStorage.setItem('kantin_masuk',JSON.stringify(db.masuk));renderMasukTable();updateInfoBar();}});
+  fireDB.ref(DB_PATH+'/keluar').on('value',snap=>{const v=snap.val();if(v){db.keluar=Array.isArray(v)?v:Object.values(v);localStorage.setItem('kantin_keluar',JSON.stringify(db.keluar));renderKeluarTable();updateInfoBar();}});
+}
+
+// ===== INIT =====
+document.getElementById('bk-tanggal').value=today();
+document.getElementById('bm-tanggal').value=today();
+document.getElementById('nota-tgl').value=today();
+document.getElementById('nota-thn').value=new Date().getFullYear();
+initFirebase();
+startFirebaseSync();
+loadAkunFromCloud();
+renderMasterStats();
+renderMasterTable();
+updateInfoBar();
+
+document.addEventListener('click',function(e){
+  if(!e.target.closest('.form-group')){
+    document.querySelectorAll('[id^="bk-dd-"],[id="bm-dropdown"]').forEach(d=>d.style.display='none');
+  }
+});
+</script>
+
+<!-- ===== RIWAYAT HARGA ===== -->
+<div id="page-harga" class="page">
+  <div class="page-header">
+    <h2>📈 Riwayat Harga</h2>
+    <p>Pantau perubahan harga beli per barang — deteksi kapan naik & turun</p>
+  </div>
+
+  <div class="stats-row" id="harga-stats"></div>
+
+  <div class="card">
+    <div class="search-bar">
+      <input id="harga-search" placeholder="🔍 Cari nama barang..." oninput="renderHargaTable()" style="max-width:280px">
+      <select id="harga-filter" onchange="renderHargaTable()" style="max-width:160px">
+        <option value="">Semua Barang</option>
+        <option value="naik">🔴 Pernah Naik</option>
+        <option value="turun">🟢 Pernah Turun</option>
+        <option value="stabil">⚪ Stabil</option>
+      </select>
+      <button class="btn btn-success btn-sm" onclick="exportHargaExcel()">📥 Export Excel</button>
+      <button class="btn btn-warn btn-sm" onclick="kirimHargaWA()">💬 Kirim WA</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Nama Barang</th>
+            <th>Satuan</th>
+            <th>H. Beli Awal</th>
+            <th>H. Beli Sekarang</th>
+            <th>Total Perubahan</th>
+            <th>Naik</th>
+            <th>Turun</th>
+            <th>Trend</th>
+            <th>Detail</th>
+          </tr>
+        </thead>
+        <tbody id="harga-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal Detail Riwayat -->
+  <div class="modal-overlay" id="harga-modal">
+    <div class="modal" style="max-width:600px">
+      <div class="modal-title" id="harga-modal-title">📈 Riwayat Harga</div>
+      <div id="harga-modal-content"></div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="document.getElementById('harga-modal').classList.remove('open')">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== KELOLA AKUN ===== -->
+<div id="page-akun" class="page">
+  <div class="page-header">
+    <h2>👥 Kelola Akun</h2>
+    <p>Tambah, ubah, atau hapus akun pengguna kantin</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#3d2e00">➕</span> Tambah / Edit Akun</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Username *</label>
+        <input id="ak-user" placeholder="Contoh: iyan, budi" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Password *</label>
+        <input id="ak-pass" type="password" placeholder="Minimal 4 karakter">
+      </div>
+      <div class="form-group">
+        <label>Role *</label>
+        <select id="ak-role">
+          <option value="admin">👑 Admin</option>
+          <option value="anggota">👤 Anggota</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Nama Tampil</label>
+        <input id="ak-label" placeholder="Contoh: Iyan (Admin)">
+      </div>
+    </div>
+    <input type="hidden" id="ak-edit-key">
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveAkunKantin()">💾 Simpan Akun</button>
+      <button class="btn btn-ghost" onclick="resetAkunKantinForm()">↺ Reset</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#1a3d2e">📋</span> Daftar Akun</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Username</th><th>Nama Tampil</th><th>Role</th><th>Opsi</th></tr>
+        </thead>
+        <tbody id="akun-kantin-tbody"></tbody>
+      </table>
+    </div>
+    <p style="margin-top:10px;font-size:11px;color:var(--muted)">⚠️ Akun <strong>admin</strong> tidak bisa dihapus.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="icon" style="background:#2e1a3d">🔑</span> Ganti Password Saya</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Password Lama</label>
+        <input id="cp-lama" type="password" placeholder="Password saat ini">
+      </div>
+      <div class="form-group">
+        <label>Password Baru</label>
+        <input id="cp-baru" type="password" placeholder="Password baru">
+      </div>
+      <div class="form-group">
+        <label>Konfirmasi Password Baru</label>
+        <input id="cp-konfirm" type="password" placeholder="Ulangi password baru">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-warn" onclick="gantiPasswordKantin()">🔑 Ganti Password</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== QR / SCAN ===== -->
+<div id="page-qr" class="page">
+  <div class="page-header">
+    <h2>📷 Scan & QR Code</h2>
+    <p>Scan barcode/QR barang atau cetak label QR untuk semua item</p>
+  </div>
+  <div class="card">
+    <div class="card-title">📷 Scanner Kamera</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="openScanner('info')">📷 Buka Kamera</button>
+      <button class="btn btn-ghost" onclick="openScanner('masuk')">⬇️ Scan → Input Masuk</button>
+      <button class="btn btn-success" onclick="openScanner('keluar')">⬆️ Scan → Input Keluar</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🏷️ Generate QR per Barang</div>
+    <div class="search-bar">
+      <input id="qr-search" placeholder="🔍 Cari barang..." oninput="renderQRGrid()" style="max-width:260px">
+      <button class="btn btn-primary btn-sm" onclick="printAllQRItems()">🖨️ Cetak Semua</button>
+    </div>
+    <div id="qr-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px"></div>
+  </div>
+</div>
+
+
+<!-- MODAL SCANNER -->
+<div class="modal-overlay" id="scanner-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">📷 Scan Barcode / QR Code</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Arahkan kamera ke barcode atau QR Code barang</p>
+    <div id="qr-reader-modal" style="width:100%;border-radius:10px;overflow:hidden;min-height:200px"></div>
+    <div id="scan-result-modal" style="margin-top:12px;padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;display:none"></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" onclick="stopScanner();document.getElementById('scanner-modal').classList.remove('open')">⏹️ Stop & Tutup</button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

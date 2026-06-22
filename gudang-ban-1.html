@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gudang Ban V1</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<style>
+:root {
+  --bg:#0f1117;--surface:#1a1d27;--surface2:#222637;--border:#2e3349;
+  --accent:#f59e0b;--accent2:#10b981;--warn:#f7a84f;--danger:#f75f5f;
+  --text:#e8eaf6;--muted:#7c82a3;--radius:10px;--font:'Segoe UI',system-ui,sans-serif;
+  --ban1200:#1a2a3d;--ban1100:#1a3d2e;--ban1000:#2e1a3d;--velg:#3d2e00;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;min-height:100vh;}
+
+/* LOGIN */
+.login-overlay{display:flex;position:fixed;inset:0;background:rgba(10,12,20,.97);z-index:500;align-items:center;justify-content:center;}
+.login-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:36px 30px;width:90%;max-width:380px;text-align:center;}
+.login-box .logo{font-size:48px;margin-bottom:8px;}
+.login-error{color:var(--danger);font-size:12px;margin-top:6px;display:none;}
+
+/* TOPBAR */
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;display:flex;align-items:center;gap:12px;height:54px;position:sticky;top:0;z-index:100;}
+.topbar .logo{font-weight:700;font-size:16px;color:var(--accent);letter-spacing:1px;white-space:nowrap;}
+.topbar .logo span{color:var(--accent2);}
+
+/* BOTTOM NAV */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border);display:flex;z-index:100;height:60px;}
+.bnav-tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:none;background:none;color:var(--muted);cursor:pointer;font-size:10px;font-family:var(--font);transition:all .15s;padding:4px;}
+.bnav-tab span:first-child{font-size:18px;}
+.bnav-tab.active{color:var(--accent);}
+
+/* INFO BAR */
+.info-bar{background:var(--surface);border-bottom:1px solid var(--border);padding:6px 20px;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);flex-wrap:wrap;}
+
+/* PAGES */
+.page{display:none;padding:20px;max-width:1400px;margin:0 auto;padding-bottom:80px;}
+.page.active{display:block!important;}
+.page-header{margin-bottom:18px;}
+.page-header h2{font-size:18px;font-weight:700;}
+.page-header p{color:var(--muted);font-size:13px;margin-top:2px;}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:16px;}
+.card-title{font-size:15px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+
+/* STATS */
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:18px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;}
+.stat-card .label{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px;}
+.stat-card .value{font-size:20px;font-weight:700;margin-top:4px;}
+.stat-card.yellow .value{color:var(--accent);}
+.stat-card.green .value{color:var(--accent2);}
+.stat-card.warn .value{color:var(--warn);}
+.stat-card.red .value{color:var(--danger);}
+.stat-card.blue .value{color:#60a5fa;}
+
+/* FORMS */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;}
+.form-group{display:flex;flex-direction:column;gap:5px;}
+.form-group label{font-size:12px;color:var(--muted);font-weight:500;}
+input,select,textarea{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:8px 10px;font-size:13px;font-family:var(--font);outline:none;width:100%;transition:border .15s;}
+input:focus,select:focus{border-color:var(--accent);}
+
+/* BUTTONS */
+.btn{padding:8px 16px;border-radius:7px;border:none;cursor:pointer;font-size:13px;font-weight:600;font-family:var(--font);display:inline-flex;align-items:center;gap:6px;transition:all .15s;}
+.btn-primary{background:var(--accent);color:#111;}
+.btn-success{background:var(--accent2);color:#fff;}
+.btn-danger{background:var(--danger);color:#fff;}
+.btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+.btn-warn{background:var(--warn);color:#111;}
+.btn-sm{padding:5px 10px;font-size:12px;}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
+
+/* TABLES */
+.table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border);}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+thead th{background:var(--surface2);color:var(--muted);padding:10px 12px;text-align:left;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;border-bottom:1px solid var(--border);}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s;}
+tbody tr:last-child{border-bottom:none;}
+tbody tr:hover{background:var(--surface2);}
+tbody td{padding:9px 12px;vertical-align:middle;}
+
+/* BAN KATEGORI COLORS */
+.tag-1200{background:var(--ban1200);color:#60a5fa;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;}
+.tag-1100{background:var(--ban1100);color:var(--accent2);padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;}
+.tag-1000{background:var(--ban1000);color:#c084fc;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;}
+.tag-velg{background:var(--velg);color:var(--accent);padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;}
+.tag-ksi{background:#1a2a3d;color:#60a5fa;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;}
+.tag-gab{background:#1a3d2e;color:var(--accent2);padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;}
+
+/* STOK BAN GRID */
+.stok-ban-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px;}
+.stok-ban-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;}
+.stok-ban-card .kategori-title{font-weight:700;font-size:14px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+.stok-item{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);}
+.stok-item:last-child{border-bottom:none;}
+.stok-item .nama{font-size:13px;color:var(--muted);}
+.stok-item .jumlah{font-weight:700;font-size:15px;color:var(--text);}
+.stok-item.kritis .jumlah{color:var(--danger);}
+.stok-item.aman .jumlah{color:var(--accent2);}
+
+/* BADGES */
+.badge{display:inline-block;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:600;}
+.badge-green{background:#1a3d2e;color:var(--accent2);}
+.badge-red{background:#3d1a1a;color:var(--danger);}
+.badge-warn{background:#3d2e1a;color:var(--warn);}
+.badge-blue{background:#1a2a3d;color:#60a5fa;}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;width:90%;max-width:600px;max-height:90vh;overflow-y:auto;}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:16px;}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;}
+
+/* TOAST */
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#1a3d2e;border:1px solid var(--accent2);color:var(--accent2);padding:10px 22px;border-radius:30px;font-size:13px;font-weight:600;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;}
+.toast.error{background:#3d1a1a;border-color:var(--danger);color:var(--danger);}
+
+.sep{height:1px;background:var(--border);margin:16px 0;}
+.empty-state{text-align:center;padding:40px;color:var(--muted);}
+.empty-state .icon{font-size:36px;margin-bottom:8px;}
+.search-bar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap;}
+.filter-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;}
+.filter-row .form-group{min-width:140px;}
+
+/* PRINT */
+.print-preview{background:#fff;color:#111;border-radius:8px;padding:20px;font-size:12px;line-height:1.6;border:1px solid #ddd;max-height:420px;overflow-y:auto;font-family:'Courier New',monospace;white-space:pre-wrap;}
+
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+
+@media(max-width:700px){.form-grid{grid-template-columns:1fr;}.stats-row{grid-template-columns:1fr 1fr;}}
+
+/* Side menu */
+.side-menu-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:12px 14px;border-radius:8px;cursor:pointer;font-size:14px;font-family:var(--font);text-align:left;font-weight:500;width:100%;transition:all .15s;margin-bottom:6px;}
+.side-menu-btn:hover{border-color:var(--accent);color:var(--accent);}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login-overlay" id="login-overlay">
+  <div class="login-box">
+    <div class="logo">🔄</div>
+    <h2>Gudang Ban</h2>
+    <p>PT Kasih Investama</p>
+    <input type="text" id="login-user" placeholder="Username" style="margin-bottom:10px;margin-top:20px">
+    <input type="password" id="login-pass" placeholder="Password">
+    <button class="btn btn-primary" style="width:100%;margin-top:10px" onclick="doLogin()">🔐 Masuk</button>
+    <div class="login-error" id="login-error">Username atau password salah!</div>
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">🔄 GUDANG <span>BAN</span></div>
+  <div style="flex:1"></div>
+  <span id="user-badge" style="font-size:11px;color:var(--muted)"></span>
+  <button onclick="toggleMenu()" style="background:none;border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:6px;cursor:pointer;font-size:18px;margin-left:8px">☰</button>
+</div>
+
+<!-- SIDE MENU -->
+<div id="side-overlay" onclick="toggleMenu()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:300"></div>
+<div id="side-menu" style="display:none;position:fixed;top:0;right:0;bottom:0;width:220px;background:var(--surface);border-left:1px solid var(--border);z-index:301;padding:20px;flex-direction:column;gap:4px">
+  <div style="font-weight:700;font-size:15px;margin-bottom:16px;color:var(--accent)">🔄 Menu Gudang Ban</div>
+  <button class="side-menu-btn" onclick="showPage('stok');toggleMenu()">📊 Stok Ban</button>
+  <button class="side-menu-btn" onclick="showPage('masuk');toggleMenu()">⬇️ Ban Masuk</button>
+  <button class="side-menu-btn" onclick="showPage('keluar');toggleMenu()">⬆️ Ban Keluar</button>
+  <button class="side-menu-btn" onclick="showPage('laporan');toggleMenu()">📋 Laporan</button>
+  <button class="side-menu-btn" onclick="showPage('nota');toggleMenu()">🧾 Nota</button>
+  <button class="side-menu-btn admin-only" onclick="showPage('akun');toggleMenu()">👥 Kelola Akun</button>
+  <div style="flex:1"></div>
+  <button onclick="doLogout();toggleMenu()" style="background:#3d1a1a;color:var(--danger);border:none;padding:10px;border-radius:8px;cursor:pointer;font-weight:600;width:100%;margin-top:10px">🚪 Keluar</button>
+</div>
+
+<!-- INFO BAR -->
+<div class="info-bar">
+  <span>🔄 Gudang Ban</span>|
+  <span id="sync-status" style="color:var(--accent2);font-weight:600">🔄 Menghubungkan...</span>|
+  <span>Masuk: <strong id="cnt-masuk">0</strong></span>|
+  <span>Keluar: <strong id="cnt-keluar">0</strong></span>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav">
+  <button class="bnav-tab active" onclick="showPage('stok')" id="bnav-stok"><span>📊</span><span>Stok</span></button>
+  <button class="bnav-tab" onclick="showPage('masuk')" id="bnav-masuk"><span>⬇️</span><span>Masuk</span></button>
+  <button class="bnav-tab" onclick="showPage('keluar')" id="bnav-keluar"><span>⬆️</span><span>Keluar</span></button>
+  <button class="bnav-tab" onclick="showPage('laporan')" id="bnav-laporan"><span>📋</span><span>Laporan</span></button>
+  <button class="bnav-tab" onclick="showPage('nota')" id="bnav-nota"><span>🧾</span><span>Nota</span></button>
+  <button class="bnav-tab" onclick="showPage('qr')" id="bnav-qr"><span>📷</span><span>Scan/QR</span></button>
+  <button class="bnav-tab" onclick="showPageQR()" id="bnav-qr"><span>📷</span><span>Scan/QR</span></button>
+</div>
+
+<!-- ===== STOK BAN ===== -->
+<div id="page-stok" class="page active">
+  <div class="page-header">
+    <h2>📊 Stok Ban</h2>
+    <p>Kondisi stok ban per kategori & jenis</p>
+  </div>
+  <div class="stats-row" id="stok-stats"></div>
+  <div id="stok-ban-grid" class="stok-ban-grid"></div>
+  <div class="card">
+    <div class="card-title">📋 Detail Stok Semua Jenis</div>
+    <div class="search-bar">
+      <button class="btn btn-success btn-sm" onclick="exportStokExcel()">📥 Export Excel</button>
+      <button class="btn btn-warn btn-sm" onclick="kirimStokWA()">💬 Kirim WA</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Kategori</th><th>Jenis</th><th>Stok</th><th>Unit</th><th>Min Aman</th><th>Status</th></tr></thead>
+        <tbody id="stok-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== BAN MASUK ===== -->
+<div id="page-masuk" class="page">
+  <div class="page-header">
+    <h2>⬇️ Ban Masuk</h2>
+    <p>Catat penerimaan ban dari supplier</p>
+  </div>
+  <div class="card">
+    <div class="card-title">📋 Form Ban Masuk</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Tanggal *</label><input id="bm-tanggal" type="date"></div>
+      <div class="form-group"><label>Supplier</label><input id="bm-supplier" placeholder="Nama supplier"></div>
+      <div class="form-group"><label>Kategori * <button type="button" class="btn btn-ghost btn-sm" onclick="openScanner('masuk')" style="margin-left:6px;font-size:11px">📷 Scan</button></label>
+        <select id="bm-kategori" onchange="updateJenisBan('bm')">
+          <option value="">-- Pilih Kategori --</option>
+          <option value="BAN 1200">BAN 1200</option>
+          <option value="BAN 1100">BAN 1100</option>
+          <option value="BAN 1000">BAN 1000</option>
+          <option value="VELG">VELG</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Jenis *</label>
+        <select id="bm-jenis"><option value="">-- Pilih Jenis --</option></select>
+      </div>
+      <div class="form-group"><label>Jumlah *</label><input id="bm-jumlah" type="number" placeholder="0" min="1"></div>
+      <div class="form-group"><label>Harga Satuan</label><input id="bm-harga" type="number" placeholder="0" min="0"></div>
+      <div class="form-group"><label>No. DO / Faktur</label><input id="bm-nodo" placeholder="Nomor DO/Faktur"></div>
+      <div class="form-group"><label>Keterangan</label><input id="bm-ket" placeholder="Keterangan"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveBanMasuk()">💾 Simpan</button>
+      <button class="btn btn-ghost" onclick="resetBMForm()">↺ Reset</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="search-bar">
+      <input id="masuk-search" placeholder="🔍 Cari..." oninput="renderMasukTable()" style="max-width:250px">
+      <select id="masuk-filter-kat" onchange="renderMasukTable()" style="max-width:150px">
+        <option value="">Semua Kategori</option>
+        <option value="BAN 1200">BAN 1200</option>
+        <option value="BAN 1100">BAN 1100</option>
+        <option value="BAN 1000">BAN 1000</option>
+        <option value="VELG">VELG</option>
+      </select>
+      <button class="btn btn-success btn-sm" onclick="exportMasukExcel()">📥 Excel</button>
+      <button class="btn btn-warn btn-sm" onclick="kirimMasukWA()">💬 WA</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Tanggal</th><th>Supplier</th><th>Kategori</th><th>Jenis</th><th>Jumlah</th><th>Harga</th><th>No. DO</th><th>Ket</th><th>Opsi</th></tr></thead>
+        <tbody id="masuk-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== BAN KELUAR ===== -->
+<div id="page-keluar" class="page">
+  <div class="page-header">
+    <h2>⬆️ Ban Keluar</h2>
+    <p>Catat pengeluaran ban per unit/kode pintu</p>
+  </div>
+  <div class="card">
+    <div class="card-title">📋 Form Ban Keluar</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Tanggal *</label><input id="bk-tanggal" type="date"></div>
+      <div class="form-group"><label>Tipe *</label>
+        <select id="bk-tipe">
+          <option value="KSI">KSI</option>
+          <option value="GABUNGAN">GABUNGAN</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Kode Unit / Pintu *</label><input id="bk-unit" placeholder="Contoh: AURORA, KSI 806"></div>
+      <div class="form-group"><label>Nama Pengambil *</label><input id="bk-pengambil" placeholder="Nama pengambil"></div>
+      <div class="form-group"><label>Kategori * <button type="button" class="btn btn-ghost btn-sm" onclick="openScanner('keluar')" style="margin-left:6px;font-size:11px">📷 Scan</button></label>
+        <select id="bk-kategori" onchange="updateJenisBan('bk')">
+          <option value="">-- Pilih Kategori --</option>
+          <option value="BAN 1200">BAN 1200</option>
+          <option value="BAN 1100">BAN 1100</option>
+          <option value="BAN 1000">BAN 1000</option>
+          <option value="VELG">VELG</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Jenis *</label>
+        <select id="bk-jenis"><option value="">-- Pilih Jenis --</option></select>
+      </div>
+      <div class="form-group"><label>Jumlah Keluar *</label><input id="bk-jumlah" type="number" placeholder="0" min="1"></div>
+      <div class="form-group"><label>Status Ban Bekas</label>
+        <select id="bk-bb">
+          <option value="Tidak Ada">Tidak Ada</option>
+          <option value="Ada">Ada</option>
+          <option value="Gantung">Gantung</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Keterangan</label><input id="bk-ket" placeholder="Keterangan pekerjaan"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveBanKeluar()">💾 Simpan</button>
+      <button class="btn btn-ghost" onclick="resetBKForm()">↺ Reset</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="search-bar">
+      <input id="keluar-search" placeholder="🔍 Cari unit/pengambil..." oninput="renderKeluarTable()" style="max-width:250px">
+      <select id="keluar-filter-tipe" onchange="renderKeluarTable()" style="max-width:130px">
+        <option value="">Semua Tipe</option>
+        <option value="KSI">KSI</option>
+        <option value="GABUNGAN">GABUNGAN</option>
+      </select>
+      <select id="keluar-filter-kat" onchange="renderKeluarTable()" style="max-width:130px">
+        <option value="">Semua Kategori</option>
+        <option value="BAN 1200">BAN 1200</option>
+        <option value="BAN 1100">BAN 1100</option>
+        <option value="BAN 1000">BAN 1000</option>
+        <option value="VELG">VELG</option>
+      </select>
+      <button class="btn btn-success btn-sm" onclick="exportKeluarExcel()">📥 Excel</button>
+      <button class="btn btn-warn btn-sm" onclick="kirimKeluarWA()">💬 WA</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Tanggal</th><th>Tipe</th><th>Unit/Pintu</th><th>Pengambil</th><th>Kategori</th><th>Jenis</th><th>Jumlah</th><th>BB</th><th>Ket</th><th>Opsi</th></tr></thead>
+        <tbody id="keluar-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== LAPORAN ===== -->
+<div id="page-laporan" class="page">
+  <div class="page-header">
+    <h2>📋 Laporan Ban</h2>
+    <p>Laporan masuk, keluar, dan stok ban</p>
+  </div>
+  <div class="card">
+    <div class="filter-row">
+      <div class="form-group"><label>Dari Tanggal</label><input id="lap-dari" type="date"></div>
+      <div class="form-group"><label>Sampai Tanggal</label><input id="lap-sampai" type="date"></div>
+      <div class="form-group"><label>Tipe</label>
+        <select id="lap-tipe">
+          <option value="">Semua</option>
+          <option value="KSI">KSI</option>
+          <option value="GABUNGAN">GABUNGAN</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Kategori</label>
+        <select id="lap-kat">
+          <option value="">Semua</option>
+          <option value="BAN 1200">BAN 1200</option>
+          <option value="BAN 1100">BAN 1100</option>
+          <option value="BAN 1000">BAN 1000</option>
+          <option value="VELG">VELG</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Unit/Pintu</label><input id="lap-unit" placeholder="Kosong = semua"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="renderLaporan()">🔍 Tampilkan</button>
+      <button class="btn btn-success" onclick="exportLaporanExcel()">📥 Excel</button>
+      <button class="btn btn-warn" onclick="kirimLaporanWA()">💬 WA</button>
+      <button class="btn btn-primary" onclick="cetakLaporan()">🖨️ Cetak</button>
+    </div>
+  </div>
+  <div class="stats-row" id="lap-stats"></div>
+  <div style="display:flex;gap:8px;margin-bottom:12px">
+    <button class="btn btn-primary btn-sm" id="lap-tab-keluar" onclick="switchLapTab('keluar')">⬆️ Ban Keluar</button>
+    <button class="btn btn-ghost btn-sm" id="lap-tab-masuk" onclick="switchLapTab('masuk')">⬇️ Ban Masuk</button>
+    <button class="btn btn-ghost btn-sm" id="lap-tab-bb" onclick="switchLapTab('bb')">♻️ Ban Bekas</button>
+  </div>
+  <div class="card" id="lap-view-keluar">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Tanggal</th><th>Tipe</th><th>Unit</th><th>Pengambil</th><th>Kategori</th><th>Jenis</th><th>Jumlah</th><th>BB</th><th>Ket</th></tr></thead>
+        <tbody id="lap-keluar-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" id="lap-view-masuk" style="display:none">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Tanggal</th><th>Supplier</th><th>Kategori</th><th>Jenis</th><th>Jumlah</th><th>Harga</th><th>No. DO</th></tr></thead>
+        <tbody id="lap-masuk-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" id="lap-view-bb" style="display:none">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Tanggal</th><th>Unit</th><th>Kategori</th><th>Jenis</th><th>Jumlah</th><th>Status BB</th></tr></thead>
+        <tbody id="lap-bb-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== NOTA ===== -->
+<div id="page-nota" class="page">
+  <div class="page-header">
+    <h2>🧾 Nota Ban</h2>
+    <p>Generate nota pengeluaran ban</p>
+  </div>
+  <div class="card">
+    <div class="filter-row">
+      <div class="form-group"><label>Tipe</label>
+        <select id="nota-tipe">
+          <option value="">Semua</option>
+          <option value="KSI">KSI</option>
+          <option value="GABUNGAN">GABUNGAN</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Unit (kosong=semua)</label><input id="nota-unit" placeholder="Contoh: AURORA"></div>
+      <div class="form-group"><label>Mode</label>
+        <select id="nota-mode" onchange="toggleNotaMode()">
+          <option value="harian">Harian</option>
+          <option value="bulanan">Bulanan</option>
+        </select>
+      </div>
+      <div class="form-group" id="nota-tgl-wrap"><label>Tanggal</label><input id="nota-tgl" type="date"></div>
+      <div class="form-group" id="nota-bln-wrap" style="display:none"><label>Bulan</label>
+        <select id="nota-bln">
+          <option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option>
+          <option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option>
+          <option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option>
+          <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+        </select>
+      </div>
+      <div class="form-group" id="nota-thn-wrap" style="display:none"><label>Tahun</label><input id="nota-thn" type="number" placeholder="2026"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="generateNota()">🧾 Generate</button>
+      <button class="btn btn-success" onclick="exportNotaExcel()">📥 Excel</button>
+      <button class="btn btn-warn" onclick="kirimNotaWA()">💬 WA</button>
+      <button class="btn btn-primary" onclick="cetakNota()">🖨️ Cetak</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="print-preview" id="nota-preview">Atur filter lalu klik Generate.</div>
+  </div>
+</div>
+
+<!-- ===== KELOLA AKUN ===== -->
+<div id="page-akun" class="page">
+  <div class="page-header"><h2>👥 Kelola Akun</h2></div>
+  <div class="card">
+    <div class="form-grid">
+      <div class="form-group"><label>Username *</label><input id="ak-user" placeholder="username" autocomplete="off"></div>
+      <div class="form-group"><label>Password *</label><input id="ak-pass" type="password" placeholder="Min 4 karakter"></div>
+      <div class="form-group"><label>Role</label>
+        <select id="ak-role"><option value="admin">👑 Admin</option><option value="anggota">👤 Anggota</option></select>
+      </div>
+      <div class="form-group"><label>Nama Tampil</label><input id="ak-label" placeholder="Nama tampil"></div>
+    </div>
+    <input type="hidden" id="ak-edit-key">
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveAkun()">💾 Simpan</button>
+      <button class="btn btn-ghost" onclick="resetAkunForm()">↺ Reset</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Username</th><th>Nama</th><th>Role</th><th>Opsi</th></tr></thead>
+        <tbody id="akun-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🔑 Ganti Password Saya</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Password Lama</label><input id="cp-lama" type="password"></div>
+      <div class="form-group"><label>Password Baru</label><input id="cp-baru" type="password"></div>
+      <div class="form-group"><label>Konfirmasi</label><input id="cp-konfirm" type="password"></div>
+    </div>
+    <div class="btn-row"><button class="btn btn-warn" onclick="gantiPassword()">🔑 Ganti Password</button></div>
+  </div>
+</div>
+
+<script>
+// ===== FIREBASE =====
+var firebaseConfig = {
+  apiKey:"AIzaSyAbsbN8Y-C2OMpkw_BJGBYD0wi2z5eVmxY",
+  authDomain:"kasih-ba054.firebaseapp.com",
+  databaseURL:"https://kasih-ba054-default-rtdb.firebaseio.com",
+  projectId:"kasih-ba054",
+  storageBucket:"kasih-ba054.firebasestorage.app",
+  messagingSenderId:"876532068982",
+  appId:"1:876532068982:web:353faf1f76907ff48ae557"
+};
+var fireDB = null, _firebaseReady = false;
+function initFirebase() {
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    fireDB = firebase.database();
+    _firebaseReady = true;
+  } catch(e) { _firebaseReady = false; }
+}
+
+// ===== STRUKTUR BAN =====
+var KATEGORI_BAN = {
+  'BAN 1200': ['Mentah Belakang','Mentah Depan','Mentah Blkng Semi CKL','Masak'],
+  'BAN 1100': ['Mentah Belakang','Mentah Depan','Mentah Blkng Semi CKL','Masak'],
+  'BAN 1000': ['Mentah Belakang','Mentah Depan','Mentah Blkng Semi CKL','Masak'],
+  'VELG': ['FAW','HINO','Standar']
+};
+
+var KATEGORI_COLOR = {
+  'BAN 1200': 'tag-1200',
+  'BAN 1100': 'tag-1100',
+  'BAN 1000': 'tag-1000',
+  'VELG': 'tag-velg'
+};
+
+// ===== DATABASE =====
+var DB_PATH = 'ban';
+var db = {
+  masuk: JSON.parse(localStorage.getItem('ban_masuk')||'[]'),
+  keluar: JSON.parse(localStorage.getItem('ban_keluar')||'[]'),
+};
+
+function saveDB() {
+  localStorage.setItem('ban_masuk', JSON.stringify(db.masuk));
+  localStorage.setItem('ban_keluar', JSON.stringify(db.keluar));
+  updateInfoBar();
+  if (_firebaseReady && fireDB) {
+    updateSyncStatus('syncing');
+    Promise.all([
+      fireDB.ref(DB_PATH+'/masuk').set(db.masuk.length?db.masuk:null),
+      fireDB.ref(DB_PATH+'/keluar').set(db.keluar.length?db.keluar:null),
+    ]).then(function(){ updateSyncStatus('online'); }).catch(function(){ updateSyncStatus('offline'); });
+  }
+}
+
+function genId(type) {
+  var ids = db[type].map(function(x){ return x.id||0; });
+  return ids.length ? Math.max.apply(null,ids)+1 : 1;
+}
+
+// Hitung stok per kategori-jenis
+function getStok() {
+  var stok = {};
+  Object.keys(KATEGORI_BAN).forEach(function(kat) {
+    stok[kat] = {};
+    KATEGORI_BAN[kat].forEach(function(jenis) { stok[kat][jenis] = 0; });
+  });
+  db.masuk.forEach(function(t) {
+    if (stok[t.kategori] && stok[t.kategori][t.jenis] !== undefined) {
+      stok[t.kategori][t.jenis] += t.jumlah;
+    }
+  });
+  db.keluar.forEach(function(t) {
+    if (stok[t.kategori] && stok[t.kategori][t.jenis] !== undefined) {
+      stok[t.kategori][t.jenis] = Math.max(0, stok[t.kategori][t.jenis] - t.jumlah);
+    }
+  });
+  return stok;
+}
+
+// ===== UTILS =====
+function rp(n) { return 'Rp '+Number(n||0).toLocaleString('id-ID'); }
+function today() { return new Date().toISOString().slice(0,10); }
+function fmtDate(d) { if(!d) return '-'; var p=d.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; }
+function showToast(msg, isError) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show'+(isError?' error':'');
+  setTimeout(function(){ t.className='toast'; }, 2800);
+}
+function updateSyncStatus(s) {
+  var el = document.getElementById('sync-status'); if(!el) return;
+  if(s==='online'){el.innerHTML='🟢 Cloud Sync Aktif';el.style.color='var(--accent2)';}
+  else if(s==='syncing'){el.innerHTML='🔄 Sync...';el.style.color='var(--warn)';}
+  else{el.innerHTML='🔴 Offline';el.style.color='var(--danger)';}
+}
+function updateInfoBar() {
+  document.getElementById('cnt-masuk').textContent = db.masuk.length;
+  document.getElementById('cnt-keluar').textContent = db.keluar.length;
+}
+function exportCSV(data, filename) {
+  if(!data||!data.length) return alert('Tidak ada data!');
+  var headers = Object.keys(data[0]);
+  var rows = [headers.join(';')];
+  data.forEach(function(row){
+    rows.push(headers.map(function(h){
+      var v = row[h]===null||row[h]===undefined?'':row[h];
+      v = String(v).replace(/"/g,'""');
+      if(v.includes(';')||v.includes('"')) v='"'+v+'"';
+      return v;
+    }).join(';'));
+  });
+  var csv = '\uFEFF'+rows.join('\n');
+  var blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a'); a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+function exportToFile(data, fn) { exportCSV(data, fn.replace('.xlsx','.csv')); }
+
+// ===== LOGIN =====
+var USERS_BAN = {
+  'admin': {pass:'admin123',role:'admin',label:'👑 Admin'},
+  'ban': {pass:'1234',role:'anggota',label:'👤 Staf Ban'}
+};
+var _currentUser = null, _currentRole = null;
+
+function doLogin() {
+  var user = document.getElementById('login-user').value.trim().toLowerCase();
+  var pass = document.getElementById('login-pass').value;
+  var err = document.getElementById('login-error');
+  try { var saved=localStorage.getItem('ban_users'); if(saved){var p=JSON.parse(saved);Object.keys(p).forEach(function(k){USERS_BAN[k]=p[k];});} } catch(e){}
+  if (USERS_BAN[user] && USERS_BAN[user].pass===pass) {
+    _currentUser=user; _currentRole=USERS_BAN[user].role;
+    document.getElementById('login-overlay').style.display='none';
+    document.getElementById('user-badge').innerHTML='<span style="background:#3d2e00;color:var(--accent);padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700">'+USERS_BAN[user].label+' '+user+'</span>';
+    err.style.display='none';
+    // Show akun menu for admin
+    var sideAkun = document.querySelector('.admin-only');
+    if(sideAkun) sideAkun.style.display = _currentRole==='admin'?'':'none';
+    showToast('✅ Selamat datang, '+user+'!');
+  } else {
+    err.style.display='block';
+    document.getElementById('login-pass').value='';
+  }
+}
+function doLogout() {
+  if(!confirm('Yakin keluar?')) return;
+  _currentUser=null; _currentRole=null;
+  document.getElementById('login-overlay').style.display='flex';
+  document.getElementById('login-user').value='';
+  document.getElementById('login-pass').value='';
+}
+document.addEventListener('keydown', function(e){ if(e.key==='Enter') doLogin(); });
+
+// ===== NAVIGATION =====
+function showPage(name) {
+  stopScanner();
+  document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); p.style.display=''; });
+  document.querySelectorAll('.bnav-tab').forEach(function(t){ t.classList.remove('active'); });
+  var pg = document.getElementById('page-'+name);
+  if(pg){ pg.classList.add('active'); pg.style.display='block'; }
+  var bn = document.getElementById('bnav-'+name);
+  if(bn) bn.classList.add('active');
+  if(name==='stok') renderStok();
+  if(name==='masuk') renderMasukTable();
+  if(name==='keluar') renderKeluarTable();
+  if(name==='laporan') renderLaporan();
+  if(name==='akun') renderAkunTable();
+  if(name==='qr') setTimeout(function(){ renderQRGrid(); }, 200);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function toggleMenu() {
+  var menu=document.getElementById('side-menu');
+  var overlay=document.getElementById('side-overlay');
+  var isOpen=menu.style.display==='flex';
+  menu.style.display=isOpen?'none':'flex';
+  overlay.style.display=isOpen?'none':'block';
+}
+
+// ===== UPDATE JENIS BAN =====
+function updateJenisBan(prefix) {
+  var kat = document.getElementById(prefix+'-kategori').value;
+  var sel = document.getElementById(prefix+'-jenis');
+  sel.innerHTML = '<option value="">-- Pilih Jenis --</option>';
+  if (kat && KATEGORI_BAN[kat]) {
+    KATEGORI_BAN[kat].forEach(function(j) {
+      sel.innerHTML += '<option value="'+j+'">'+j+'</option>';
+    });
+  }
+}
+
+// ===== STOK =====
+function renderStok() {
+  var stok = getStok();
+  var totalMasuk=0, totalKeluar=0, totalStok=0, totalBB=0;
+  db.masuk.forEach(function(t){ totalMasuk+=t.jumlah; });
+  db.keluar.forEach(function(t){ totalKeluar+=t.jumlah; if(t.bb==='Ada') totalBB++; });
+  Object.keys(stok).forEach(function(kat){ Object.keys(stok[kat]).forEach(function(j){ totalStok+=stok[kat][j]; }); });
+
+  document.getElementById('stok-stats').innerHTML =
+    '<div class="stat-card yellow"><div class="label">Total Stok</div><div class="value">'+totalStok+'</div></div>'+
+    '<div class="stat-card green"><div class="label">Total Masuk</div><div class="value">'+totalMasuk+'</div></div>'+
+    '<div class="stat-card red"><div class="label">Total Keluar</div><div class="value">'+totalKeluar+'</div></div>'+
+    '<div class="stat-card warn"><div class="label">BB Ada</div><div class="value">'+totalBB+'</div></div>';
+
+  // Grid stok per kategori
+  var grid = document.getElementById('stok-ban-grid');
+  var KAT_COLOR = {'BAN 1200':'#60a5fa','BAN 1100':'var(--accent2)','BAN 1000':'#c084fc','VELG':'var(--accent)'};
+  grid.innerHTML = Object.keys(stok).map(function(kat) {
+    var color = KAT_COLOR[kat]||'var(--text)';
+    var items = Object.keys(stok[kat]).map(function(jenis) {
+      var qty = stok[kat][jenis];
+      var cls = qty <= 0 ? 'kritis' : qty < 5 ? 'kritis' : 'aman';
+      return '<div class="stok-item '+cls+'">' +
+        '<span class="nama">'+jenis+'</span>' +
+        '<span class="jumlah">'+qty+' <small style="font-size:11px;color:var(--muted)">unit</small></span>' +
+      '</div>';
+    }).join('');
+    return '<div class="stok-ban-card">' +
+      '<div class="kategori-title" style="color:'+color+'">'+kat+'</div>' +
+      items +
+    '</div>';
+  }).join('');
+
+  // Tabel detail
+  var rows = [];
+  var no = 1;
+  Object.keys(stok).forEach(function(kat) {
+    Object.keys(stok[kat]).forEach(function(jenis) {
+      var qty = stok[kat][jenis];
+      var min = 5;
+      var status = qty<=0?'<span class="badge badge-red">HABIS</span>':qty<min?'<span class="badge badge-warn">KRITIS</span>':'<span class="badge badge-green">AMAN</span>';
+      rows.push('<tr><td>'+no+'</td><td><span class="'+KATEGORI_COLOR[kat]+'">'+kat+'</span></td><td>'+jenis+'</td><td><strong>'+qty+'</strong></td><td>unit</td><td>'+min+'</td><td>'+status+'</td></tr>');
+      no++;
+    });
+  });
+  document.getElementById('stok-tbody').innerHTML = rows.join('') || '<tr><td colspan="7"><div class="empty-state"><div class="icon">🔄</div>Belum ada data stok</div></td></tr>';
+}
+
+function exportStokExcel() {
+  var stok = getStok();
+  var rows = [];
+  Object.keys(stok).forEach(function(kat) {
+    Object.keys(stok[kat]).forEach(function(jenis) {
+      rows.push({'Kategori':kat,'Jenis':jenis,'Stok':stok[kat][jenis],'Satuan':'unit'});
+    });
+  });
+  exportToFile(rows, 'Stok_Ban_'+today()+'.xlsx');
+}
+
+function kirimStokWA() {
+  var stok = getStok();
+  var msg = '🔄 *STOK BAN*\n📅 '+today()+'\n━━━━━━━━━━━━━━━━━━━━━━\n';
+  Object.keys(stok).forEach(function(kat) {
+    msg += '\n*'+kat+'*\n';
+    Object.keys(stok[kat]).forEach(function(jenis) {
+      var qty = stok[kat][jenis];
+      var icon = qty<=0?'🔴':qty<5?'🟡':'🟢';
+      msg += icon+' '+jenis+': *'+qty+' unit*\n';
+    });
+  });
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+
+// ===== BAN MASUK =====
+function saveBanMasuk() {
+  var kat = document.getElementById('bm-kategori').value;
+  var jenis = document.getElementById('bm-jenis').value;
+  var jumlah = parseInt(document.getElementById('bm-jumlah').value)||0;
+  if(!kat) return alert('Pilih kategori!');
+  if(!jenis) return alert('Pilih jenis!');
+  if(!jumlah||jumlah<=0) return alert('Jumlah wajib diisi!');
+  var obj = {
+    id: genId('masuk'),
+    tanggal: document.getElementById('bm-tanggal').value||today(),
+    supplier: document.getElementById('bm-supplier').value.trim(),
+    kategori: kat, jenis: jenis, jumlah: jumlah,
+    harga: parseFloat(document.getElementById('bm-harga').value)||0,
+    nodo: document.getElementById('bm-nodo').value.trim(),
+    ket: document.getElementById('bm-ket').value.trim()
+  };
+  db.masuk.push(obj);
+  saveDB(); resetBMForm(); renderMasukTable(); renderStok();
+  showToast('✅ Ban masuk berhasil disimpan!');
+}
+function resetBMForm() {
+  ['bm-tanggal','bm-supplier','bm-jumlah','bm-harga','bm-nodo','bm-ket'].forEach(function(id){ document.getElementById(id).value=''; });
+  document.getElementById('bm-kategori').value='';
+  document.getElementById('bm-jenis').innerHTML='<option value="">-- Pilih Jenis --</option>';
+}
+function deleteMasuk(id) {
+  if(!confirm('Hapus? Stok akan berkurang.')) return;
+  db.masuk = db.masuk.filter(function(x){ return x.id!==id; });
+  saveDB(); renderMasukTable(); renderStok();
+}
+function renderMasukTable() {
+  var q = (document.getElementById('masuk-search')||{value:''}).value.toLowerCase();
+  var fk = (document.getElementById('masuk-filter-kat')||{value:''}).value;
+  var data = db.masuk.filter(function(b){
+    return (!fk||b.kategori===fk)&&(!q||(b.supplier||'').toLowerCase().includes(q)||b.jenis.toLowerCase().includes(q));
+  }).slice().reverse();
+  var tbody = document.getElementById('masuk-tbody');
+  if(!data.length){tbody.innerHTML='<tr><td colspan="10"><div class="empty-state"><div class="icon">⬇️</div>Belum ada data</div></td></tr>';return;}
+  tbody.innerHTML = data.map(function(b,i){
+    return '<tr><td>'+(i+1)+'</td><td>'+fmtDate(b.tanggal)+'</td><td>'+(b.supplier||'-')+'</td>'+
+      '<td><span class="'+KATEGORI_COLOR[b.kategori]+'">'+b.kategori+'</span></td><td>'+b.jenis+'</td>'+
+      '<td><strong>'+b.jumlah+'</strong></td><td>'+rp(b.harga)+'</td><td>'+(b.nodo||'-')+'</td>'+
+      '<td>'+(b.ket||'-')+'</td>'+
+      '<td><button class="btn btn-danger btn-sm" onclick="deleteMasuk('+b.id+')">🗑️</button></td></tr>';
+  }).join('');
+}
+function exportMasukExcel() {
+  var data = db.masuk.map(function(b,i){ return {'No':i+1,'Tanggal':b.tanggal,'Supplier':b.supplier||'','Kategori':b.kategori,'Jenis':b.jenis,'Jumlah':b.jumlah,'Harga':b.harga,'No. DO':b.nodo||'','Keterangan':b.ket||''}; });
+  exportToFile(data,'Ban_Masuk_'+today()+'.xlsx');
+}
+function kirimMasukWA() {
+  var total = db.masuk.reduce(function(a,b){ return a+b.jumlah; },0);
+  var msg = '⬇️ *BAN MASUK*\n📅 '+today()+'\n━━━━━━━━━━━━━━━━━━━━━━\n';
+  db.masuk.slice(-10).forEach(function(b,i){ msg+=(i+1)+'. '+b.kategori+' '+b.jenis+': *'+b.jumlah+' unit*\n'; });
+  msg+='━━━━━━━━━━━━━━━━━━━━━━\n*Total: '+total+' unit*';
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+
+// ===== BAN KELUAR =====
+function saveBanKeluar() {
+  var kat = document.getElementById('bk-kategori').value;
+  var jenis = document.getElementById('bk-jenis').value;
+  var jumlah = parseInt(document.getElementById('bk-jumlah').value)||0;
+  var unit = document.getElementById('bk-unit').value.trim();
+  var pengambil = document.getElementById('bk-pengambil').value.trim();
+  if(!kat) return alert('Pilih kategori!');
+  if(!jenis) return alert('Pilih jenis!');
+  if(!jumlah||jumlah<=0) return alert('Jumlah wajib diisi!');
+  if(!unit) return alert('Kode unit wajib diisi!');
+  if(!pengambil) return alert('Nama pengambil wajib diisi!');
+
+  // Cek stok
+  var stok = getStok();
+  var stokAda = stok[kat]?stok[kat][jenis]||0:0;
+  if(jumlah>stokAda) {
+    if(!confirm('Stok '+kat+' '+jenis+' hanya '+stokAda+' unit. Tetap lanjut?')) return;
+  }
+
+  var obj = {
+    id: genId('keluar'),
+    tanggal: document.getElementById('bk-tanggal').value||today(),
+    tipe: document.getElementById('bk-tipe').value,
+    unit: unit, pengambil: pengambil,
+    kategori: kat, jenis: jenis, jumlah: jumlah,
+    bb: document.getElementById('bk-bb').value,
+    ket: document.getElementById('bk-ket').value.trim()
+  };
+  db.keluar.push(obj);
+  saveDB(); resetBKForm(); renderKeluarTable(); renderStok();
+  showToast('✅ Ban keluar berhasil disimpan!');
+}
+function resetBKForm() {
+  ['bk-tanggal','bk-unit','bk-pengambil','bk-jumlah','bk-ket'].forEach(function(id){ document.getElementById(id).value=''; });
+  document.getElementById('bk-tipe').value='KSI';
+  document.getElementById('bk-bb').value='Tidak Ada';
+  document.getElementById('bk-kategori').value='';
+  document.getElementById('bk-jenis').innerHTML='<option value="">-- Pilih Jenis --</option>';
+}
+function deleteKeluar(id) {
+  if(!confirm('Hapus? Stok akan dikembalikan.')) return;
+  db.keluar = db.keluar.filter(function(x){ return x.id!==id; });
+  saveDB(); renderKeluarTable(); renderStok();
+}
+function renderKeluarTable() {
+  var q = (document.getElementById('keluar-search')||{value:''}).value.toLowerCase();
+  var ft = (document.getElementById('keluar-filter-tipe')||{value:''}).value;
+  var fk = (document.getElementById('keluar-filter-kat')||{value:''}).value;
+  var data = db.keluar.filter(function(b){
+    return (!ft||b.tipe===ft)&&(!fk||b.kategori===fk)&&(!q||(b.unit||'').toLowerCase().includes(q)||(b.pengambil||'').toLowerCase().includes(q));
+  }).slice().reverse();
+  var tbody = document.getElementById('keluar-tbody');
+  if(!data.length){tbody.innerHTML='<tr><td colspan="11"><div class="empty-state"><div class="icon">⬆️</div>Belum ada data</div></td></tr>';return;}
+  tbody.innerHTML = data.map(function(b,i){
+    var tipeCls = b.tipe==='KSI'?'tag-ksi':'tag-gab';
+    var bbBadge = b.bb==='Ada'?'<span class="badge badge-green">Ada</span>':b.bb==='Gantung'?'<span class="badge badge-warn">Gantung</span>':'<span class="badge" style="background:var(--surface2);color:var(--muted)">-</span>';
+    return '<tr><td>'+(i+1)+'</td><td>'+fmtDate(b.tanggal)+'</td>'+
+      '<td><span class="'+tipeCls+'">'+b.tipe+'</span></td>'+
+      '<td><strong>'+b.unit+'</strong></td><td>'+b.pengambil+'</td>'+
+      '<td><span class="'+KATEGORI_COLOR[b.kategori]+'">'+b.kategori+'</span></td>'+
+      '<td>'+b.jenis+'</td><td><strong>'+b.jumlah+'</strong></td>'+
+      '<td>'+bbBadge+'</td><td>'+(b.ket||'-')+'</td>'+
+      '<td><button class="btn btn-danger btn-sm" onclick="deleteKeluar('+b.id+')">🗑️</button></td></tr>';
+  }).join('');
+}
+function exportKeluarExcel() {
+  var data = db.keluar.map(function(b,i){ return {'No':i+1,'Tanggal':b.tanggal,'Tipe':b.tipe,'Unit':b.unit,'Pengambil':b.pengambil,'Kategori':b.kategori,'Jenis':b.jenis,'Jumlah':b.jumlah,'BB':b.bb,'Keterangan':b.ket||''}; });
+  exportToFile(data,'Ban_Keluar_'+today()+'.xlsx');
+}
+function kirimKeluarWA() {
+  var total = db.keluar.reduce(function(a,b){ return a+b.jumlah; },0);
+  var msg = '⬆️ *BAN KELUAR*\n📅 '+today()+'\n━━━━━━━━━━━━━━━━━━━━━━\n';
+  db.keluar.slice(-10).forEach(function(b,i){
+    msg+=(i+1)+'. ['+b.tipe+'] '+b.unit+' — '+b.kategori+' '+b.jenis+': *'+b.jumlah+' unit*';
+    if(b.bb==='Ada') msg+=' ♻️BB';
+    msg+='\n';
+  });
+  msg+='━━━━━━━━━━━━━━━━━━━━━━\n*Total: '+total+' unit*';
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+
+// ===== LAPORAN =====
+var _lapTab = 'keluar';
+function switchLapTab(tab) {
+  _lapTab = tab;
+  ['keluar','masuk','bb'].forEach(function(t){
+    document.getElementById('lap-view-'+t).style.display = t===tab?'':'none';
+    document.getElementById('lap-tab-'+t).className = t===tab?'btn btn-primary btn-sm':'btn btn-ghost btn-sm';
+  });
+  renderLaporan();
+}
+function renderLaporan() {
+  var dari = document.getElementById('lap-dari').value;
+  var sampai = document.getElementById('lap-sampai').value;
+  var tipe = document.getElementById('lap-tipe').value;
+  var kat = document.getElementById('lap-kat').value;
+  var unit = document.getElementById('lap-unit').value.trim().toLowerCase();
+
+  var keluarData = db.keluar.filter(function(b){
+    return (!tipe||b.tipe===tipe)&&(!kat||b.kategori===kat)&&(!unit||(b.unit||'').toLowerCase().includes(unit))&&(!dari||b.tanggal>=dari)&&(!sampai||b.tanggal<=sampai);
+  });
+  var masukData = db.masuk.filter(function(b){
+    return (!kat||b.kategori===kat)&&(!dari||b.tanggal>=dari)&&(!sampai||b.tanggal<=sampai);
+  });
+  var bbData = keluarData.filter(function(b){ return b.bb==='Ada'||b.bb==='Gantung'; });
+
+  var totalK=keluarData.reduce(function(a,b){ return a+b.jumlah; },0);
+  var totalM=masukData.reduce(function(a,b){ return a+b.jumlah; },0);
+  var totalBB=bbData.length;
+
+  document.getElementById('lap-stats').innerHTML =
+    '<div class="stat-card red"><div class="label">Total Keluar</div><div class="value">'+totalK+' unit</div></div>'+
+    '<div class="stat-card green"><div class="label">Total Masuk</div><div class="value">'+totalM+' unit</div></div>'+
+    '<div class="stat-card warn"><div class="label">BB Ada/Gantung</div><div class="value">'+totalBB+'</div></div>'+
+    '<div class="stat-card blue"><div class="label">Transaksi Keluar</div><div class="value">'+keluarData.length+'</div></div>';
+
+  var tb1=document.getElementById('lap-keluar-tbody');
+  if(!keluarData.length){tb1.innerHTML='<tr><td colspan="10"><div class="empty-state"><div class="icon">📋</div>Tidak ada data</div></td></tr>';}
+  else tb1.innerHTML=keluarData.map(function(b,i){
+    var tipeCls=b.tipe==='KSI'?'tag-ksi':'tag-gab';
+    var bbBadge=b.bb==='Ada'?'<span class="badge badge-green">Ada</span>':b.bb==='Gantung'?'<span class="badge badge-warn">Gantung</span>':'-';
+    return '<tr><td>'+(i+1)+'</td><td>'+fmtDate(b.tanggal)+'</td><td><span class="'+tipeCls+'">'+b.tipe+'</span></td><td>'+b.unit+'</td><td>'+b.pengambil+'</td><td><span class="'+KATEGORI_COLOR[b.kategori]+'">'+b.kategori+'</span></td><td>'+b.jenis+'</td><td>'+b.jumlah+'</td><td>'+bbBadge+'</td><td>'+(b.ket||'-')+'</td></tr>';
+  }).join('');
+
+  var tb2=document.getElementById('lap-masuk-tbody');
+  if(!masukData.length){tb2.innerHTML='<tr><td colspan="8"><div class="empty-state"><div class="icon">📋</div>Tidak ada data</div></td></tr>';}
+  else tb2.innerHTML=masukData.map(function(b,i){
+    return '<tr><td>'+(i+1)+'</td><td>'+fmtDate(b.tanggal)+'</td><td>'+(b.supplier||'-')+'</td><td><span class="'+KATEGORI_COLOR[b.kategori]+'">'+b.kategori+'</span></td><td>'+b.jenis+'</td><td>'+b.jumlah+'</td><td>'+rp(b.harga)+'</td><td>'+(b.nodo||'-')+'</td></tr>';
+  }).join('');
+
+  var tb3=document.getElementById('lap-bb-tbody');
+  if(!bbData.length){tb3.innerHTML='<tr><td colspan="7"><div class="empty-state"><div class="icon">♻️</div>Tidak ada data BB</div></td></tr>';}
+  else tb3.innerHTML=bbData.map(function(b,i){
+    var bbBadge=b.bb==='Ada'?'<span class="badge badge-green">Ada</span>':'<span class="badge badge-warn">Gantung</span>';
+    return '<tr><td>'+(i+1)+'</td><td>'+fmtDate(b.tanggal)+'</td><td>'+b.unit+'</td><td><span class="'+KATEGORI_COLOR[b.kategori]+'">'+b.kategori+'</span></td><td>'+b.jenis+'</td><td>'+b.jumlah+'</td><td>'+bbBadge+'</td></tr>';
+  }).join('');
+}
+function exportLaporanExcel() {
+  var data = db.keluar.map(function(b,i){ return {'No':i+1,'Tanggal':b.tanggal,'Tipe':b.tipe,'Unit':b.unit,'Pengambil':b.pengambil,'Kategori':b.kategori,'Jenis':b.jenis,'Jumlah':b.jumlah,'BB':b.bb,'Keterangan':b.ket||''}; });
+  exportToFile(data,'Laporan_Ban_'+today()+'.xlsx');
+}
+function kirimLaporanWA() {
+  var totalK=db.keluar.reduce(function(a,b){ return a+b.jumlah; },0);
+  var totalM=db.masuk.reduce(function(a,b){ return a+b.jumlah; },0);
+  var msg='📋 *LAPORAN BAN*\n📅 '+today()+'\n━━━━━━━━━━━━━━━━━━━━━━\n';
+  msg+='⬇️ Total Masuk : *'+totalM+' unit*\n';
+  msg+='⬆️ Total Keluar: *'+totalK+' unit*\n';
+  msg+='━━━━━━━━━━━━━━━━━━━━━━\n';
+  msg+='*STOK SAAT INI:*\n';
+  var stok=getStok();
+  Object.keys(stok).forEach(function(kat){
+    msg+='\n*'+kat+'*\n';
+    Object.keys(stok[kat]).forEach(function(j){ msg+='  '+j+': *'+stok[kat][j]+' unit*\n'; });
+  });
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+function cetakLaporan() {
+  var data=db.keluar;
+  var html2='<h2 style="text-align:center">LAPORAN BAN KELUAR</h2><p style="text-align:center">'+today()+'</p><hr>';
+  html2+='<table border="1" cellpadding="5" style="width:100%;border-collapse:collapse;font-size:11px">';
+  html2+='<tr style="background:#f0f0f0"><th>No</th><th>Tgl</th><th>Tipe</th><th>Unit</th><th>Pengambil</th><th>Kategori</th><th>Jenis</th><th>Jml</th><th>BB</th></tr>';
+  data.forEach(function(b,i){ html2+='<tr><td>'+(i+1)+'</td><td>'+b.tanggal+'</td><td>'+b.tipe+'</td><td>'+b.unit+'</td><td>'+b.pengambil+'</td><td>'+b.kategori+'</td><td>'+b.jenis+'</td><td>'+b.jumlah+'</td><td>'+b.bb+'</td></tr>'; });
+  html2+='</table>';
+  var w=window.open('','_blank');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body style="font-family:Arial;margin:20px">');
+  w.document.write(html2);
+  w.document.write('</body></html>');
+  w.document.close();
+  setTimeout(function(){ w.print(); }, 500);
+}
+</script>
+
+<!-- ===== QR / SCAN ===== -->
+<div id="page-qr" class="page">
+  <div class="page-header">
+    <h2>📷 Scan & QR Code</h2>
+    <p>Scan barcode/QR barang atau cetak label QR untuk semua item</p>
+  </div>
+  <div class="card">
+    <div class="card-title">📷 Scanner Kamera</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="openScanner('info')">📷 Buka Kamera</button>
+      <button class="btn btn-ghost" onclick="openScanner('masuk')">⬇️ Scan → Input Masuk</button>
+      <button class="btn btn-success" onclick="openScanner('keluar')">⬆️ Scan → Input Keluar</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🏷️ Generate QR per Barang</div>
+    <div class="search-bar">
+      <input id="qr-search" placeholder="🔍 Cari barang..." oninput="renderQRGrid()" style="max-width:260px">
+      <button class="btn btn-primary btn-sm" onclick="printAllQRItems()">🖨️ Cetak Semua</button>
+    </div>
+    <div id="qr-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px"></div>
+  </div>
+</div>
+
+
+<!-- MODAL SCANNER -->
+<div class="modal-overlay" id="scanner-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">📷 Scan Barcode / QR Code</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Arahkan kamera ke barcode atau QR Code barang</p>
+    <div id="qr-reader-modal" style="width:100%;border-radius:10px;overflow:hidden;min-height:200px"></div>
+    <div id="scan-result-modal" style="margin-top:12px;padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;display:none"></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" onclick="stopScanner();document.getElementById('scanner-modal').classList.remove('open')">⏹️ Stop & Tutup</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== QR / SCAN ===== -->
+<div id="page-qr" class="page">
+  <div class="page-header">
+    <h2>📷 Scan & QR Code</h2>
+    <p>Scan QR barang → otomatis isi form masuk/keluar</p>
+  </div>
+  <div class="card">
+    <div class="card-title">📷 Scanner Kamera</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:14px">Pilih mode scan sesuai kebutuhan:</p>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="openScanner('info')">📷 Scan Info Barang</button>
+      <button class="btn btn-warn" onclick="openScanner('masuk')">⬇️ Scan → Form Masuk</button>
+      <button class="btn btn-success" onclick="openScanner('keluar')">⬆️ Scan → Form Keluar</button>
+    </div>
+    <div style="margin-top:14px;padding:12px;background:var(--surface2);border-radius:8px;font-size:12px;color:var(--muted)">
+      💡 <strong>Tips:</strong> Pilih mode scan dulu, lalu arahkan kamera ke QR Code barang. Nama barang akan otomatis terisi di form yang dipilih.
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🏷️ Generate QR per Barang Ban</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:14px">QR Code berisi kode unik setiap barang — cetak dan tempel di gudang</p>
+    <div class="search-bar">
+      <input id="qr-search" placeholder="🔍 Cari barang..." oninput="renderQRGrid()" style="max-width:260px">
+      <button class="btn btn-primary btn-sm" onclick="printAllQRItems()">🖨️ Cetak Semua</button>
+    </div>
+    <div id="qr-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px">
+      <div class="empty-state"><div class="icon">📷</div>Klik tombol Generate untuk membuat QR</div>
+    </div>
+    <div class="btn-row" style="margin-top:14px">
+      <button class="btn btn-ghost" onclick="renderQRGrid()">🔄 Generate Semua QR</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL SCANNER -->
+<div class="modal-overlay" id="scanner-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">📷 Scan QR / Barcode</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:12px">
+      Mode: <strong id="scan-mode-label" style="color:var(--accent)">Info</strong> — Arahkan kamera ke QR barang
+    </p>
+    <div id="qr-reader-modal" style="width:100%;border-radius:10px;overflow:hidden;min-height:200px;background:var(--surface2)"></div>
+    <div id="scan-result-modal" style="margin-top:12px;padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;display:none"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="reScan()">🔄 Scan Ulang</button>
+      <button class="btn btn-danger" onclick="stopScanner();document.getElementById('scanner-modal').classList.remove('open')">⏹️ Tutup</button>
+    </div>
+  </div>
+</div>
+
+</body></html>');
+  w.document.close(); setTimeout(function(){ w.print(); },500);
+}
+
+// ===== NOTA =====
+var _notaRows = [];
+function toggleNotaMode() {
+  var m=document.getElementById('nota-mode').value;
+  document.getElementById('nota-tgl-wrap').style.display=m==='harian'?'':'none';
+  document.getElementById('nota-bln-wrap').style.display=m==='bulanan'?'':'none';
+  document.getElementById('nota-thn-wrap').style.display=m==='bulanan'?'':'none';
+}
+function generateNota() {
+  var tipe=document.getElementById('nota-tipe').value;
+  var unit=document.getElementById('nota-unit').value.trim().toLowerCase();
+  var mode=document.getElementById('nota-mode').value;
+  var tgl=document.getElementById('nota-tgl').value;
+  var bln=document.getElementById('nota-bln').value;
+  var thn=document.getElementById('nota-thn').value;
+  _notaRows=[];
+  db.keluar.forEach(function(trx){
+    if(tipe&&trx.tipe!==tipe) return;
+    if(unit&&!(trx.unit||'').toLowerCase().includes(unit)) return;
+    if(mode==='harian'&&tgl&&trx.tanggal!==tgl) return;
+    if(mode==='bulanan'){if(bln&&!trx.tanggal.includes('-'+bln+'-'))return;if(thn&&!trx.tanggal.startsWith(thn))return;}
+    _notaRows.push(trx);
+  });
+  if(!_notaRows.length){document.getElementById('nota-preview').textContent='Tidak ada data untuk filter ini.\nTotal data keluar: '+db.keluar.length;return;}
+  var total=_notaRows.reduce(function(a,b){ return a+b.jumlah; },0);
+  var tipeLabel=tipe||'SEMUA';
+  var unitLabel=unit?unit.toUpperCase():'SEMUA UNIT';
+  var periodeLabel=mode==='harian'?fmtDate(tgl):bln+'/'+thn;
+  var nota='';
+  nota+='╔══════════════════════════════════╗\n';
+  nota+='║       NOTA PENGELUARAN BAN       ║\n';
+  nota+='╚══════════════════════════════════╝\n';
+  nota+='Tipe   : '+tipeLabel+'\n';
+  nota+='Unit   : '+unitLabel+'\n';
+  nota+='Periode: '+periodeLabel+'\n';
+  nota+='Cetak  : '+today()+'\n';
+  nota+='──────────────────────────────────\n';
+
+  // Kelompok per tanggal
+  var byTgl={};
+  _notaRows.forEach(function(r){
+    if(!byTgl[r.tanggal]) byTgl[r.tanggal]=[];
+    byTgl[r.tanggal].push(r);
+  });
+  var no=1;
+  Object.keys(byTgl).sort().forEach(function(tgl2){
+    nota+='\n📅 '+fmtDate(tgl2)+'\n';
+    nota+='──────────────────────────────────\n';
+    byTgl[tgl2].forEach(function(r){
+      nota+=no+'. ['+r.tipe+'] Unit: '+r.unit+'\n';
+      nota+='   Pengambil: '+r.pengambil+'\n';
+      nota+='   '+r.kategori+' - '+r.jenis+': *'+r.jumlah+' unit*\n';
+      if(r.bb&&r.bb!=='Tidak Ada') nota+='   ♻️ BB: '+r.bb+'\n';
+      if(r.ket) nota+='   Ket: '+r.ket+'\n';
+      no++;
+    });
+  });
+  nota+='\n══════════════════════════════════\n';
+  nota+='TOTAL KELUAR: *'+total+' unit*\n';
+  nota+='══════════════════════════════════\n\n';
+  nota+='       Tanda Tangan\n\n\n';
+  nota+='       ________________________';
+  document.getElementById('nota-preview').textContent=nota;
+}
+function exportNotaExcel() {
+  if(!_notaRows.length) return showToast('Generate nota dulu!',true);
+  var data=_notaRows.map(function(r,i){ return {'No':i+1,'Tanggal':r.tanggal,'Tipe':r.tipe,'Unit':r.unit,'Pengambil':r.pengambil,'Kategori':r.kategori,'Jenis':r.jenis,'Jumlah':r.jumlah,'BB':r.bb,'Keterangan':r.ket||''}; });
+  exportToFile(data,'Nota_Ban_'+today()+'.xlsx');
+}
+function kirimNotaWA() {
+  if(!_notaRows.length) return showToast('Generate nota dulu!',true);
+  window.open('https://wa.me/?text='+encodeURIComponent(document.getElementById('nota-preview').textContent),'_blank');
+}
+function cetakNota() {
+  if(!_notaRows.length) return showToast('Generate nota dulu!',true);
+  var content=document.getElementById('nota-preview').textContent;
+  var w=window.open('','_blank');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{font-family:"Courier New",monospace;font-size:12px;margin:20px;white-space:pre-wrap}</style></head><body>'+content+'
+<!-- ===== QR / SCAN ===== -->
+<div id="page-qr" class="page">
+  <div class="page-header">
+    <h2>📷 Scan & QR Code</h2>
+    <p>Scan barcode/QR barang atau cetak label QR untuk semua item</p>
+  </div>
+  <div class="card">
+    <div class="card-title">📷 Scanner Kamera</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="openScanner('info')">📷 Buka Kamera</button>
+      <button class="btn btn-ghost" onclick="openScanner('masuk')">⬇️ Scan → Input Masuk</button>
+      <button class="btn btn-success" onclick="openScanner('keluar')">⬆️ Scan → Input Keluar</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🏷️ Generate QR per Barang</div>
+    <div class="search-bar">
+      <input id="qr-search" placeholder="🔍 Cari barang..." oninput="renderQRGrid()" style="max-width:260px">
+      <button class="btn btn-primary btn-sm" onclick="printAllQRItems()">🖨️ Cetak Semua</button>
+    </div>
+    <div id="qr-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px"></div>
+  </div>
+</div>
+
+
+<!-- MODAL SCANNER -->
+<div class="modal-overlay" id="scanner-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">📷 Scan Barcode / QR Code</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Arahkan kamera ke barcode atau QR Code barang</p>
+    <div id="qr-reader-modal" style="width:100%;border-radius:10px;overflow:hidden;min-height:200px"></div>
+    <div id="scan-result-modal" style="margin-top:12px;padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;display:none"></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" onclick="stopScanner();document.getElementById('scanner-modal').classList.remove('open')">⏹️ Stop & Tutup</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== QR / SCAN ===== -->
+<div id="page-qr" class="page">
+  <div class="page-header">
+    <h2>📷 Scan & QR Code</h2>
+    <p>Scan QR barang → otomatis isi form masuk/keluar</p>
+  </div>
+  <div class="card">
+    <div class="card-title">📷 Scanner Kamera</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:14px">Pilih mode scan sesuai kebutuhan:</p>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="openScanner('info')">📷 Scan Info Barang</button>
+      <button class="btn btn-warn" onclick="openScanner('masuk')">⬇️ Scan → Form Masuk</button>
+      <button class="btn btn-success" onclick="openScanner('keluar')">⬆️ Scan → Form Keluar</button>
+    </div>
+    <div style="margin-top:14px;padding:12px;background:var(--surface2);border-radius:8px;font-size:12px;color:var(--muted)">
+      💡 <strong>Tips:</strong> Pilih mode scan dulu, lalu arahkan kamera ke QR Code barang. Nama barang akan otomatis terisi di form yang dipilih.
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🏷️ Generate QR per Barang Ban</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:14px">QR Code berisi kode unik setiap barang — cetak dan tempel di gudang</p>
+    <div class="search-bar">
+      <input id="qr-search" placeholder="🔍 Cari barang..." oninput="renderQRGrid()" style="max-width:260px">
+      <button class="btn btn-primary btn-sm" onclick="printAllQRItems()">🖨️ Cetak Semua</button>
+    </div>
+    <div id="qr-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px">
+      <div class="empty-state"><div class="icon">📷</div>Klik tombol Generate untuk membuat QR</div>
+    </div>
+    <div class="btn-row" style="margin-top:14px">
+      <button class="btn btn-ghost" onclick="renderQRGrid()">🔄 Generate Semua QR</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL SCANNER -->
+<div class="modal-overlay" id="scanner-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">📷 Scan QR / Barcode</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:12px">
+      Mode: <strong id="scan-mode-label" style="color:var(--accent)">Info</strong> — Arahkan kamera ke QR barang
+    </p>
+    <div id="qr-reader-modal" style="width:100%;border-radius:10px;overflow:hidden;min-height:200px;background:var(--surface2)"></div>
+    <div id="scan-result-modal" style="margin-top:12px;padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;display:none"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="reScan()">🔄 Scan Ulang</button>
+      <button class="btn btn-danger" onclick="stopScanner();document.getElementById('scanner-modal').classList.remove('open')">⏹️ Tutup</button>
+    </div>
+  </div>
+</div>
+
+</body></html>');
+  w.document.close(); setTimeout(function(){ w.print(); },500);
+}
+
+
+// ====== BARCODE & QR SCANNER ======
+var _scanner = null;
+var _scannerMode = 'info';
+var _lastScanId = null;
+
+function openScanner(mode, idx) {
+  _scannerMode = mode || 'info';
+  _scannerKeluarIdx = idx || 0;
+  document.getElementById('scanner-modal').classList.add('open');
+  document.getElementById('scan-result-modal').style.display = 'none';
+  setTimeout(function() { startScanner('qr-reader-modal'); }, 300);
+}
+
+function startScanner(elementId) {
+  stopScanner();
+  try {
+    _scanner = new Html5Qrcode(elementId);
+    _scanner.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 250, height: 200 } },
+      function(decodedText) { onScanSuccess(decodedText); },
+      function(error) {}
+    ).catch(function(err) { showToast('❌ Kamera tidak bisa diakses: '+err, true); });
+  } catch(e) { showToast('❌ Scanner error: '+e, true); }
+}
+
+function reScan() { startScanner("qr-reader-modal"); }
+function stopScanner() {
+  if(_scanner) { _scanner.stop().catch(function(){}); _scanner = null; }
+}
+
+function onScanSuccess(decodedText) {
+  stopScanner();
+  var resultEl = document.getElementById('scan-result-modal');
+  resultEl.style.display = 'block';
+
+  // Cari barang di master
+  var found = null;
+  if(decodedText.startsWith('KSI:')) {
+    var parts = decodedText.split(':');
+    var id = parseInt(parts[1]);
+    found = db.master.find(function(x){ return x.id==id; });
+  } else {
+    found = db.master.find(function(x){
+      return x.nama.toLowerCase()===decodedText.toLowerCase();
+    });
+  }
+
+  if(found) {
+    _lastScanId = found.id;
+    if(_scannerMode === 'masuk') {
+      document.getElementById('scanner-modal').classList.remove('open');
+      var inp = document.getElementById('bm-search-input');
+      if(inp) {
+        inp.value = found.nama;
+        document.getElementById('bm-barang').value = found.id;
+        document.getElementById('bm-satuan').value = found.satuan;
+        if(document.getElementById('bm-hbeli')) document.getElementById('bm-hbeli').value = found.hbeli||'';
+      }
+      showToast('✅ Barang: '+found.nama);
+    } else if(_scannerMode === 'keluar') {
+      document.getElementById('scanner-modal').classList.remove('open');
+      // Isi form keluar
+      var searchInp = document.getElementById('bk-search-0') || document.getElementById('bk-search-'+(_scannerKeluarIdx||0));
+      if(searchInp) {
+        searchInp.value = found.nama;
+        if(typeof pilihBKBarang === 'function') pilihBKBarang(0, found.id, found.nama, found.satuan, found.hjual||0);
+        if(typeof pilihBarang === 'function') pilihBarang(0, found.id, found.nama);
+      }
+      showToast('✅ Barang: '+found.nama);
+    } else {
+      resultEl.innerHTML =
+        '<div style="font-weight:700;color:var(--accent2);margin-bottom:8px">✅ '+found.nama+'</div>' +
+        '<div>Stok: <strong style="color:var(--accent2)">'+found.jumlah+' '+(found.satuan||'')+'</strong></div>' +
+        (found.hbeli ? '<div>H. Beli: '+rp(found.hbeli)+'</div>' : '') +
+        (found.hjual ? '<div>H. Jual: '+rp(found.hjual)+'</div>' : '') +
+        (found.ksi ? '<div>H. KSI: '+rp(found.ksi)+'</div>' : '') +
+        '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">' +
+          '<button class="btn btn-primary btn-sm" onclick="goScanMasuk()">⬇️ Input Masuk</button>' +
+          '<button class="btn btn-success btn-sm" onclick="goScanKeluar()">⬆️ Input Keluar</button>' +
+          '<button class="btn btn-ghost btn-sm" onclick="reScan()">🔄 Scan Lagi</button>' +
+        '</div>';
+    }
+  } else {
+    resultEl.innerHTML =
+      '<div style="color:var(--warn);margin-bottom:8px">⚠️ Barang tidak ditemukan</div>' +
+      '<div style="font-size:12px;color:var(--muted)">Kode: '+decodedText+'</div>' +
+      '<div style="margin-top:8px"><button class="btn btn-ghost btn-sm" onclick="reScan()">🔄 Scan Ulang</button></div>';
+  }
+}
+
+function goScanMasuk() {
+  stopScanner();
+  document.getElementById('scanner-modal').classList.remove('open');
+  if(!_lastScanId) return;
+  showPage('masuk');
+  setTimeout(function(){
+    var b = db.master.find(function(x){ return x.id===_lastScanId; });
+    if(b && document.getElementById('bm-search-input')) {
+      document.getElementById('bm-search-input').value = b.nama;
+      document.getElementById('bm-barang').value = b.id;
+      document.getElementById('bm-satuan').value = b.satuan;
+      if(document.getElementById('bm-hbeli')) document.getElementById('bm-hbeli').value = b.hbeli||'';
+    }
+  }, 300);
+}
+
+function goScanKeluar() {
+  stopScanner();
+  document.getElementById('scanner-modal').classList.remove('open');
+  showPage('keluar');
+}
+
+// ====== GENERATE QR CODE ======
+function showPageQR() {
+  showPage('qr');
+  setTimeout(function(){ renderQRGrid(); }, 200);
+}
+
+function renderQRGrid() {
+  var q = (document.getElementById('qr-search')||{value:''}).value.toLowerCase();
+  var data = db.master.filter(function(b){ return !q||b.nama.toLowerCase().includes(q); });
+  var grid = document.getElementById('qr-grid');
+  if(!grid) return;
+
+  grid.innerHTML = '';
+  data.forEach(function(b) {
+    var card = document.createElement('div');
+    card.id = 'qr-card-'+b.id;
+    card.style.cssText = 'background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center';
+
+    var qrDiv = document.createElement('div');
+    qrDiv.id = 'qr-'+b.id;
+    qrDiv.style.cssText = 'display:flex;justify-content:center;margin-bottom:8px';
+
+    var nameDiv = document.createElement('div');
+    nameDiv.style.cssText = 'font-size:12px;font-weight:700;color:var(--text);margin-bottom:2px';
+    nameDiv.textContent = b.nama.substring(0,22);
+
+    var stokDiv = document.createElement('div');
+    stokDiv.style.cssText = 'font-size:10px;color:var(--muted);margin-bottom:8px';
+    stokDiv.textContent = 'Stok: '+b.jumlah+' '+(b.satuan||'');
+
+    var btnRow = document.createElement('div');
+    btnRow.style.cssText = 'display:flex;gap:4px;justify-content:center;flex-wrap:wrap';
+
+    var btnGen = document.createElement('button');
+    btnGen.className = 'btn btn-ghost btn-sm';
+    btnGen.textContent = '🔄';
+    btnGen.onclick = (function(bid){ return function(){ generateQRItem(bid); }; })(b.id);
+
+    var btnPrint = document.createElement('button');
+    btnPrint.className = 'btn btn-primary btn-sm';
+    btnPrint.textContent = '🖨️';
+    btnPrint.onclick = (function(bid){ return function(){ printQRItem(bid); }; })(b.id);
+
+    btnRow.appendChild(btnGen);
+    btnRow.appendChild(btnPrint);
+    card.appendChild(qrDiv);
+    card.appendChild(nameDiv);
+    card.appendChild(stokDiv);
+    card.appendChild(btnRow);
+    grid.appendChild(card);
+  });
+
+  setTimeout(function(){
+    data.forEach(function(b){ generateQRItem(b.id); });
+  }, 200);
+}
+
+function generateQRItem(barangId) {
+  var b = db.master.find(function(x){ return x.id==barangId; }); if(!b) return;
+  var container = document.getElementById('qr-'+barangId); if(!container) return;
+  container.innerHTML = '';
+  try {
+    new QRCode(container, {
+      text: 'KSI:'+b.id+':'+b.nama,
+      width: 110, height: 110,
+      colorDark: '#000000', colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  } catch(e) { container.innerHTML='<div style="font-size:10px;color:var(--muted)">QR Error</div>'; }
+}
+
+function printQRItem(barangId) {
+  var b = db.master.find(function(x){ return x.id==barangId; }); if(!b) return;
+  var container = document.getElementById('qr-'+barangId);
+  var img = container ? (container.querySelector('img')||container.querySelector('canvas')) : null;
+  var src = img ? (img.tagName==='CANVAS'?img.toDataURL():img.src) : '';
+  var w = window.open('','_blank');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{font-family:Arial;text-align:center;padding:20px}.label{border:2px solid #000;padding:12px;display:inline-block}img{width:120px;height:120px}</style></head><body>');
+  w.document.write('<div class="label">'+(src?'<img src="'+src+'"><br>':'')+'<strong>'+b.nama+'</strong><br><small>'+(b.satuan||'')+' | Stok: '+b.jumlah+'</small></div>');
+  w.document.write('
+<!-- ===== QR / SCAN ===== -->
+<div id="page-qr" class="page">
+  <div class="page-header">
+    <h2>📷 Scan & QR Code</h2>
+    <p>Scan QR barang → otomatis isi form masuk/keluar</p>
+  </div>
+  <div class="card">
+    <div class="card-title">📷 Scanner Kamera</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:14px">Pilih mode scan sesuai kebutuhan:</p>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="openScanner('info')">📷 Scan Info Barang</button>
+      <button class="btn btn-warn" onclick="openScanner('masuk')">⬇️ Scan → Form Masuk</button>
+      <button class="btn btn-success" onclick="openScanner('keluar')">⬆️ Scan → Form Keluar</button>
+    </div>
+    <div style="margin-top:14px;padding:12px;background:var(--surface2);border-radius:8px;font-size:12px;color:var(--muted)">
+      💡 <strong>Tips:</strong> Pilih mode scan dulu, lalu arahkan kamera ke QR Code barang. Nama barang akan otomatis terisi di form yang dipilih.
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🏷️ Generate QR per Barang Ban</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:14px">QR Code berisi kode unik setiap barang — cetak dan tempel di gudang</p>
+    <div class="search-bar">
+      <input id="qr-search" placeholder="🔍 Cari barang..." oninput="renderQRGrid()" style="max-width:260px">
+      <button class="btn btn-primary btn-sm" onclick="printAllQRItems()">🖨️ Cetak Semua</button>
+    </div>
+    <div id="qr-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px">
+      <div class="empty-state"><div class="icon">📷</div>Klik tombol Generate untuk membuat QR</div>
+    </div>
+    <div class="btn-row" style="margin-top:14px">
+      <button class="btn btn-ghost" onclick="renderQRGrid()">🔄 Generate Semua QR</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL SCANNER -->
+<div class="modal-overlay" id="scanner-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">📷 Scan QR / Barcode</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:12px">
+      Mode: <strong id="scan-mode-label" style="color:var(--accent)">Info</strong> — Arahkan kamera ke QR barang
+    </p>
+    <div id="qr-reader-modal" style="width:100%;border-radius:10px;overflow:hidden;min-height:200px;background:var(--surface2)"></div>
+    <div id="scan-result-modal" style="margin-top:12px;padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;display:none"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="reScan()">🔄 Scan Ulang</button>
+      <button class="btn btn-danger" onclick="stopScanner();document.getElementById('scanner-modal').classList.remove('open')">⏹️ Tutup</button>
+    </div>
+  </div>
+</div>
+
+</body></html>');
+  w.document.close(); setTimeout(function(){ w.print(); }, 500);
+}
+
+function printAllQRItems() {
+  var w = window.open('','_blank');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{font-family:Arial;padding:10px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.item{border:1px solid #000;padding:8px;text-align:center;break-inside:avoid}img{width:80px;height:80px}p{font-size:9px;margin:2px}</style></head><body>');
+  w.document.write('<h3 style="text-align:center;margin-bottom:10px">Label QR Barang</h3><div class="grid">');
+  db.master.forEach(function(b){
+    var c=document.getElementById('qr-'+b.id);
+    var img=c?(c.querySelector('img')||c.querySelector('canvas')):null;
+    var src=img?(img.tagName==='CANVAS'?img.toDataURL():img.src):'';
+    w.document.write('<div class="item">'+(src?'<img src="'+src+'">':'')+'<p><strong>'+b.nama.substring(0,18)+'</strong></p><p>'+(b.satuan||'')+' | '+b.jumlah+'</p></div>');
+  });
+  w.document.write('</div>
+<!-- ===== QR / SCAN ===== -->
+<div id="page-qr" class="page">
+  <div class="page-header">
+    <h2>📷 Scan & QR Code</h2>
+    <p>Scan QR barang → otomatis isi form masuk/keluar</p>
+  </div>
+  <div class="card">
+    <div class="card-title">📷 Scanner Kamera</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:14px">Pilih mode scan sesuai kebutuhan:</p>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="openScanner('info')">📷 Scan Info Barang</button>
+      <button class="btn btn-warn" onclick="openScanner('masuk')">⬇️ Scan → Form Masuk</button>
+      <button class="btn btn-success" onclick="openScanner('keluar')">⬆️ Scan → Form Keluar</button>
+    </div>
+    <div style="margin-top:14px;padding:12px;background:var(--surface2);border-radius:8px;font-size:12px;color:var(--muted)">
+      💡 <strong>Tips:</strong> Pilih mode scan dulu, lalu arahkan kamera ke QR Code barang. Nama barang akan otomatis terisi di form yang dipilih.
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🏷️ Generate QR per Barang Ban</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:14px">QR Code berisi kode unik setiap barang — cetak dan tempel di gudang</p>
+    <div class="search-bar">
+      <input id="qr-search" placeholder="🔍 Cari barang..." oninput="renderQRGrid()" style="max-width:260px">
+      <button class="btn btn-primary btn-sm" onclick="printAllQRItems()">🖨️ Cetak Semua</button>
+    </div>
+    <div id="qr-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px">
+      <div class="empty-state"><div class="icon">📷</div>Klik tombol Generate untuk membuat QR</div>
+    </div>
+    <div class="btn-row" style="margin-top:14px">
+      <button class="btn btn-ghost" onclick="renderQRGrid()">🔄 Generate Semua QR</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL SCANNER -->
+<div class="modal-overlay" id="scanner-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">📷 Scan QR / Barcode</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:12px">
+      Mode: <strong id="scan-mode-label" style="color:var(--accent)">Info</strong> — Arahkan kamera ke QR barang
+    </p>
+    <div id="qr-reader-modal" style="width:100%;border-radius:10px;overflow:hidden;min-height:200px;background:var(--surface2)"></div>
+    <div id="scan-result-modal" style="margin-top:12px;padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;display:none"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="reScan()">🔄 Scan Ulang</button>
+      <button class="btn btn-danger" onclick="stopScanner();document.getElementById('scanner-modal').classList.remove('open')">⏹️ Tutup</button>
+    </div>
+  </div>
+</div>
+
+</body></html>');
+  w.document.close(); setTimeout(function(){ w.print(); }, 800);
+}
+
+// ===== KELOLA AKUN =====
+function saveAkun() {
+  var username=document.getElementById('ak-user').value.trim().toLowerCase();
+  var pass=document.getElementById('ak-pass').value;
+  var role=document.getElementById('ak-role').value;
+  var label=document.getElementById('ak-label').value.trim();
+  if(!username) return showToast('Username wajib!',true);
+  if(!pass||pass.length<4) return showToast('Password min 4 karakter!',true);
+  USERS_BAN[username]={pass:pass,role:role,label:label||(role==='admin'?'👑':'👤')+' '+username};
+  localStorage.setItem('ban_users',JSON.stringify(USERS_BAN));
+  if(_firebaseReady&&fireDB) fireDB.ref(DB_PATH+'/users/'+username).set(USERS_BAN[username]);
+  resetAkunForm(); renderAkunTable();
+  showToast('✅ Akun '+username+' disimpan!');
+}
+function resetAkunForm() {
+  ['ak-user','ak-pass','ak-label','ak-edit-key'].forEach(function(id){ document.getElementById(id).value=''; });
+  document.getElementById('ak-role').value='anggota';
+}
+function deleteAkun(username) {
+  if(username==='admin') return showToast('Akun admin tidak bisa dihapus!',true);
+  if(!confirm('Hapus akun '+username+'?')) return;
+  delete USERS_BAN[username];
+  localStorage.setItem('ban_users',JSON.stringify(USERS_BAN));
+  if(_firebaseReady&&fireDB) fireDB.ref(DB_PATH+'/users/'+username).remove();
+  renderAkunTable();
+  showToast('🗑️ Akun dihapus.');
+}
+function gantiPassword() {
+  var lama=document.getElementById('cp-lama').value;
+  var baru=document.getElementById('cp-baru').value;
+  var konfirm=document.getElementById('cp-konfirm').value;
+  if(!_currentUser) return;
+  if(USERS_BAN[_currentUser].pass!==lama) return showToast('Password lama salah!',true);
+  if(baru.length<4) return showToast('Password min 4 karakter!',true);
+  if(baru!==konfirm) return showToast('Konfirmasi tidak cocok!',true);
+  USERS_BAN[_currentUser].pass=baru;
+  localStorage.setItem('ban_users',JSON.stringify(USERS_BAN));
+  if(_firebaseReady&&fireDB) fireDB.ref(DB_PATH+'/users/'+_currentUser+'/pass').set(baru);
+  ['cp-lama','cp-baru','cp-konfirm'].forEach(function(id){ document.getElementById(id).value=''; });
+  showToast('✅ Password berhasil diubah!');
+}
+function renderAkunTable() {
+  var tbody=document.getElementById('akun-tbody'); if(!tbody) return;
+  tbody.innerHTML=Object.entries(USERS_BAN).map(function(entry,i){
+    var username=entry[0]; var u=entry[1];
+    var roleBg=u.role==='admin'?'#3d2e00':'#1a3d2e';
+    var roleColor=u.role==='admin'?'var(--accent)':'var(--accent2)';
+    return '<tr><td>'+(i+1)+'</td><td><strong>'+username+'</strong></td><td>'+(u.label||'-')+'</td>'+
+      '<td><span style="background:'+roleBg+';color:'+roleColor+';padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700">'+(u.role==='admin'?'👑 Admin':'👤 Anggota')+'</span></td>'+
+      '<td>'+(username!=='admin'?'<button class="btn btn-danger btn-sm" onclick="deleteAkun(\''+username+'\')">🗑️</button>':'<span style="color:var(--muted);font-size:11px">terlindungi</span>')+'</td></tr>';
+  }).join('');
+}
+
+// ===== FIREBASE SYNC =====
+function startSync() {
+  if(!_firebaseReady||!fireDB) return;
+  fireDB.ref('.info/connected').on('value',function(snap){ updateSyncStatus(snap.val()?'online':'offline'); });
+  fireDB.ref(DB_PATH+'/masuk').on('value',function(snap){
+    var v=snap.val();
+    if(v){db.masuk=Array.isArray(v)?v:Object.values(v);localStorage.setItem('ban_masuk',JSON.stringify(db.masuk));renderMasukTable();updateInfoBar();}
+  });
+  fireDB.ref(DB_PATH+'/keluar').on('value',function(snap){
+    var v=snap.val();
+    if(v){db.keluar=Array.isArray(v)?v:Object.values(v);localStorage.setItem('ban_keluar',JSON.stringify(db.keluar));renderKeluarTable();renderStok();updateInfoBar();}
+  });
+  fireDB.ref(DB_PATH+'/users').on('value',function(snap){
+    var v=snap.val();
+    if(v){Object.keys(v).forEach(function(k){USERS_BAN[k]=v[k];});localStorage.setItem('ban_users',JSON.stringify(USERS_BAN));}
+  });
+}
+
+
+// ====== SCAN QR & BARCODE ======
+var _scanner = null;
+var _scannerMode = 'info';
+var _lastScanId = null;
+var _scannerKeluarIdx = 0;
+
+function openScanner(mode) {
+  _scannerMode = mode || 'info';
+  var modeLabel = document.getElementById('scan-mode-label');
+  if(modeLabel) {
+    var labels = {'info':'Info Barang','masuk':'Input Masuk','keluar':'Input Keluar'};
+    modeLabel.textContent = labels[mode]||'Info';
+  }
+  document.getElementById('scanner-modal').classList.add('open');
+  document.getElementById('scan-result-modal').style.display = 'none';
+  setTimeout(function(){ startScanner('qr-reader-modal'); }, 300);
+}
+
+function reScan() {
+  document.getElementById('scan-result-modal').style.display = 'none';
+  startScanner('qr-reader-modal');
+}
+
+function startScanner(elId) {
+  stopScanner();
+  try {
+    _scanner = new Html5Qrcode(elId);
+    _scanner.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 250, height: 200 } },
+      function(text){ onScanSuccess(text); },
+      function(){}
+    ).catch(function(err){ showToast('Kamera tidak bisa diakses. Pastikan izin kamera sudah diberikan.', true); });
+  } catch(e) { showToast('Scanner error: '+e, true); }
+}
+
+function stopScanner() {
+  if(_scanner){ _scanner.stop().catch(function(){}); _scanner = null; }
+}
+
+// Struktur barang ban untuk QR (karena ban tidak punya master stok biasa)
+function getBanItemList() {
+  var items = [];
+  Object.keys(KATEGORI_BAN).forEach(function(kat) {
+    KATEGORI_BAN[kat].forEach(function(jenis) {
+      var stok = getStok();
+      items.push({
+        id: kat+'_'+jenis.replace(/ /g,'_'),
+        nama: kat+' — '+jenis,
+        kategori: kat,
+        jenis: jenis,
+        jumlah: stok[kat]?stok[kat][jenis]||0:0
+      });
+    });
+  });
+  return items;
+}
+
+function onScanSuccess(decodedText) {
+  stopScanner();
+  var resultEl = document.getElementById('scan-result-modal');
+  resultEl.style.display = 'block';
+
+  // Parse QR Code ban format: BAN:kategori:jenis
+  var found = null;
+  if(decodedText.startsWith('BAN:')) {
+    var parts = decodedText.split(':');
+    var kat = parts[1];
+    var jenis = parts[2] ? parts[2].replace(/_/g,' ') : '';
+    if(KATEGORI_BAN[kat] && KATEGORI_BAN[kat].includes(jenis)) {
+      var stok = getStok();
+      found = {id: kat+'_'+jenis, nama: kat+' — '+jenis, kategori: kat, jenis: jenis, jumlah: stok[kat]?stok[kat][jenis]||0:0};
+    }
+  }
+
+  if(found) {
+    _lastScanKat = found.kategori;
+    _lastScanJenis = found.jenis;
+
+    if(_scannerMode === 'masuk') {
+      document.getElementById('scanner-modal').classList.remove('open');
+      showPage('masuk');
+      setTimeout(function(){
+        document.getElementById('bm-kategori').value = found.kategori;
+        updateJenisBan('bm');
+        setTimeout(function(){
+          document.getElementById('bm-jenis').value = found.jenis;
+        }, 100);
+      }, 300);
+      showToast('✅ '+found.nama+' — Isi jumlah masuk');
+    } else if(_scannerMode === 'keluar') {
+      document.getElementById('scanner-modal').classList.remove('open');
+      showPage('keluar');
+      setTimeout(function(){
+        document.getElementById('bk-kategori').value = found.kategori;
+        updateJenisBan('bk');
+        setTimeout(function(){
+          document.getElementById('bk-jenis').value = found.jenis;
+        }, 100);
+      }, 300);
+      showToast('✅ '+found.nama+' — Isi unit & jumlah keluar');
+    } else {
+      resultEl.innerHTML =
+        '<div style="font-weight:700;color:var(--accent2);margin-bottom:8px">✅ '+found.nama+'</div>' +
+        '<div>Stok: <strong style="color:var(--accent2)">'+found.jumlah+' unit</strong></div>' +
+        '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">' +
+          '<button class="btn btn-warn btn-sm" onclick="goScanBanMasuk()">⬇️ Input Masuk</button>' +
+          '<button class="btn btn-success btn-sm" onclick="goScanBanKeluar()">⬆️ Input Keluar</button>' +
+          '<button class="btn btn-ghost btn-sm" onclick="reScan()">🔄 Scan Lagi</button>' +
+        '</div>';
+    }
+  } else {
+    resultEl.innerHTML =
+      '<div style="color:var(--warn);margin-bottom:8px">⚠️ QR tidak dikenal</div>' +
+      '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">Kode: '+decodedText+'</div>' +
+      '<button class="btn btn-ghost btn-sm" onclick="reScan()">🔄 Scan Ulang</button>';
+  }
+}
+
+var _lastScanKat = '', _lastScanJenis = '';
+
+function goScanBanMasuk() {
+  stopScanner();
+  document.getElementById('scanner-modal').classList.remove('open');
+  showPage('masuk');
+  setTimeout(function(){
+    if(_lastScanKat) {
+      document.getElementById('bm-kategori').value = _lastScanKat;
+      updateJenisBan('bm');
+      setTimeout(function(){ if(_lastScanJenis) document.getElementById('bm-jenis').value = _lastScanJenis; }, 100);
+    }
+  }, 300);
+}
+
+function goScanBanKeluar() {
+  stopScanner();
+  document.getElementById('scanner-modal').classList.remove('open');
+  showPage('keluar');
+  setTimeout(function(){
+    if(_lastScanKat) {
+      document.getElementById('bk-kategori').value = _lastScanKat;
+      updateJenisBan('bk');
+      setTimeout(function(){ if(_lastScanJenis) document.getElementById('bk-jenis').value = _lastScanJenis; }, 100);
+    }
+  }, 300);
+}
+
+// ====== GENERATE QR BAN ======
+function renderQRGrid() {
+  var q = (document.getElementById('qr-search')||{value:''}).value.toLowerCase();
+  var items = getBanItemList().filter(function(b){ return !q||b.nama.toLowerCase().includes(q); });
+  var grid = document.getElementById('qr-grid');
+  if(!grid) return;
+
+  grid.innerHTML = '';
+  items.forEach(function(b) {
+    var card = document.createElement('div');
+    card.id = 'qr-card-'+b.id.replace(/[^a-z0-9]/gi,'-');
+    card.style.cssText = 'background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center';
+
+    var qrDiv = document.createElement('div');
+    qrDiv.id = 'qr-'+b.id.replace(/[^a-z0-9]/gi,'-');
+    qrDiv.style.cssText = 'display:flex;justify-content:center;margin-bottom:6px';
+
+    var nameDiv = document.createElement('div');
+    nameDiv.style.cssText = 'font-size:11px;font-weight:700;color:var(--text);margin-bottom:2px';
+    nameDiv.textContent = b.kategori;
+
+    var jenisDiv = document.createElement('div');
+    jenisDiv.style.cssText = 'font-size:10px;color:var(--muted);margin-bottom:2px';
+    jenisDiv.textContent = b.jenis;
+
+    var stokDiv = document.createElement('div');
+    stokDiv.style.cssText = 'font-size:10px;color:var(--accent2);margin-bottom:6px';
+    stokDiv.textContent = 'Stok: '+b.jumlah+' unit';
+
+    var btnRow = document.createElement('div');
+    btnRow.style.cssText = 'display:flex;gap:4px;justify-content:center';
+
+    var btnPrint = document.createElement('button');
+    btnPrint.className = 'btn btn-primary btn-sm';
+    btnPrint.textContent = '🖨️ Cetak';
+    btnPrint.onclick = (function(bid, bkat, bjenis){ return function(){ printQRBan(bid, bkat, bjenis); }; })(b.id, b.kategori, b.jenis);
+
+    btnRow.appendChild(btnPrint);
+    card.appendChild(qrDiv);
+    card.appendChild(nameDiv);
+    card.appendChild(jenisDiv);
+    card.appendChild(stokDiv);
+    card.appendChild(btnRow);
+    grid.appendChild(card);
+
+    // Generate QR
+    setTimeout(function(){
+      var qrId = 'qr-'+b.id.replace(/[^a-z0-9]/gi,'-');
+      var el = document.getElementById(qrId);
+      if(el) {
+        try {
+          new QRCode(el, {
+            text: 'BAN:'+b.kategori+':'+b.jenis.replace(/ /g,'_'),
+            width: 100, height: 100,
+            colorDark: '#000000', colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } catch(e) {}
+      }
+    }, 300);
+  });
+}
+
+function printQRBan(id, kat, jenis) {
+  var elId = 'qr-'+id.replace(/[^a-z0-9]/gi,'-');
+  var container = document.getElementById(elId);
+  var img = container ? (container.querySelector('img')||container.querySelector('canvas')) : null;
+  var src = img ? (img.tagName==='CANVAS'?img.toDataURL():img.src) : '';
+  var stok = getStok();
+  var qty = stok[kat]?stok[kat][jenis]||0:0;
+  var w = window.open('','_blank');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8">');
+  w.document.write('<style>body{font-family:Arial;text-align:center;padding:20px}.label{border:2px solid #000;padding:12px;display:inline-block}img{width:120px;height:120px}</style>');
+  w.document.write('</head><body><div class="label">');
+  if(src) w.document.write('<img src="'+src+'"><br>');
+  w.document.write('<strong>'+kat+'</strong><br>');
+  w.document.write('<span>'+jenis+'</span><br>');
+  w.document.write('<small>Stok: '+qty+' unit</small>');
+  w.document.write('</div></body></html>');
+  w.document.close();
+  setTimeout(function(){ w.print(); }, 500);
+}
+
+function printAllQRItems() {
+  showToast('Generate QR dulu bro, lalu gunakan Print pada masing-masing kartu!');
+  renderQRGrid();
+}
+
+// ===== INIT =====
+document.getElementById('bm-tanggal').value=today();
+document.getElementById('bk-tanggal').value=today();
+document.getElementById('nota-tgl').value=today();
+document.getElementById('nota-thn').value=new Date().getFullYear();
+initFirebase();
+startSync();
+renderStok();
+updateInfoBar();
+
+
+<!-- ===== QR / SCAN ===== -->
+<div id="page-qr" class="page">
+  <div class="page-header">
+    <h2>📷 Scan & QR Code</h2>
+    <p>Scan barcode/QR barang atau cetak label QR untuk semua item</p>
+  </div>
+  <div class="card">
+    <div class="card-title">📷 Scanner Kamera</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="openScanner('info')">📷 Buka Kamera</button>
+      <button class="btn btn-ghost" onclick="openScanner('masuk')">⬇️ Scan → Input Masuk</button>
+      <button class="btn btn-success" onclick="openScanner('keluar')">⬆️ Scan → Input Keluar</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🏷️ Generate QR per Barang</div>
+    <div class="search-bar">
+      <input id="qr-search" placeholder="🔍 Cari barang..." oninput="renderQRGrid()" style="max-width:260px">
+      <button class="btn btn-primary btn-sm" onclick="printAllQRItems()">🖨️ Cetak Semua</button>
+    </div>
+    <div id="qr-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px"></div>
+  </div>
+</div>
+
+
+<!-- MODAL SCANNER -->
+<div class="modal-overlay" id="scanner-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">📷 Scan Barcode / QR Code</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Arahkan kamera ke barcode atau QR Code barang</p>
+    <div id="qr-reader-modal" style="width:100%;border-radius:10px;overflow:hidden;min-height:200px"></div>
+    <div id="scan-result-modal" style="margin-top:12px;padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;display:none"></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" onclick="stopScanner();document.getElementById('scanner-modal').classList.remove('open')">⏹️ Stop & Tutup</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== QR / SCAN ===== -->
+<div id="page-qr" class="page">
+  <div class="page-header">
+    <h2>📷 Scan & QR Code</h2>
+    <p>Scan QR barang → otomatis isi form masuk/keluar</p>
+  </div>
+  <div class="card">
+    <div class="card-title">📷 Scanner Kamera</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:14px">Pilih mode scan sesuai kebutuhan:</p>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="openScanner('info')">📷 Scan Info Barang</button>
+      <button class="btn btn-warn" onclick="openScanner('masuk')">⬇️ Scan → Form Masuk</button>
+      <button class="btn btn-success" onclick="openScanner('keluar')">⬆️ Scan → Form Keluar</button>
+    </div>
+    <div style="margin-top:14px;padding:12px;background:var(--surface2);border-radius:8px;font-size:12px;color:var(--muted)">
+      💡 <strong>Tips:</strong> Pilih mode scan dulu, lalu arahkan kamera ke QR Code barang. Nama barang akan otomatis terisi di form yang dipilih.
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🏷️ Generate QR per Barang Ban</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:14px">QR Code berisi kode unik setiap barang — cetak dan tempel di gudang</p>
+    <div class="search-bar">
+      <input id="qr-search" placeholder="🔍 Cari barang..." oninput="renderQRGrid()" style="max-width:260px">
+      <button class="btn btn-primary btn-sm" onclick="printAllQRItems()">🖨️ Cetak Semua</button>
+    </div>
+    <div id="qr-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px">
+      <div class="empty-state"><div class="icon">📷</div>Klik tombol Generate untuk membuat QR</div>
+    </div>
+    <div class="btn-row" style="margin-top:14px">
+      <button class="btn btn-ghost" onclick="renderQRGrid()">🔄 Generate Semua QR</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL SCANNER -->
+<div class="modal-overlay" id="scanner-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">📷 Scan QR / Barcode</div>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:12px">
+      Mode: <strong id="scan-mode-label" style="color:var(--accent)">Info</strong> — Arahkan kamera ke QR barang
+    </p>
+    <div id="qr-reader-modal" style="width:100%;border-radius:10px;overflow:hidden;min-height:200px;background:var(--surface2)"></div>
+    <div id="scan-result-modal" style="margin-top:12px;padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;display:none"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="reScan()">🔄 Scan Ulang</button>
+      <button class="btn btn-danger" onclick="stopScanner();document.getElementById('scanner-modal').classList.remove('open')">⏹️ Tutup</button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

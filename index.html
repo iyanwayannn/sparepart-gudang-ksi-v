@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIT-KI — Sistem Induk Terpusat PT Kasih Investama</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<style>
+:root {
+  --bg:#0a0d14;--surface:#12151f;--surface2:#1a1e2e;--border:#252a3d;
+  --accent:#6366f1;--accent2:#10b981;--warn:#f59e0b;--danger:#ef4444;
+  --text:#e2e8f0;--muted:#64748b;--radius:12px;--font:'Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;display:flex;align-items:center;justify-content:center;}
+
+/* BG EFFECT */
+.bg-glow{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;}
+.bg-glow::before{content:'';position:absolute;width:600px;height:600px;background:radial-gradient(circle,#6366f122 0%,transparent 70%);top:-200px;left:-200px;}
+.bg-glow::after{content:'';position:absolute;width:500px;height:500px;background:radial-gradient(circle,#10b98111 0%,transparent 70%);bottom:-100px;right:-100px;}
+
+/* LOGIN CONTAINER */
+.container{position:relative;z-index:1;width:100%;max-width:480px;padding:20px;}
+
+.header{text-align:center;margin-bottom:32px;}
+.header .logo{font-size:56px;margin-bottom:12px;display:block;}
+.header h1{font-size:28px;font-weight:800;color:var(--accent);letter-spacing:2px;}
+.header h2{font-size:13px;color:var(--muted);margin-top:6px;font-weight:400;}
+.header .badge{display:inline-block;background:#1e1b4b;color:var(--accent);padding:4px 14px;border-radius:20px;font-size:11px;font-weight:700;margin-top:10px;letter-spacing:1px;}
+
+/* LOGIN BOX */
+.login-box{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:36px;box-shadow:0 20px 60px rgba(0,0,0,.4);}
+.login-box h3{font-size:16px;font-weight:600;margin-bottom:20px;color:var(--text);}
+
+.form-group{margin-bottom:16px;}
+.form-group label{display:block;font-size:12px;color:var(--muted);font-weight:500;margin-bottom:6px;}
+.form-group input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:12px 14px;font-size:14px;font-family:var(--font);outline:none;transition:border .15s;}
+.form-group input:focus{border-color:var(--accent);}
+
+.btn-login{width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:14px;font-size:15px;font-weight:700;font-family:var(--font);cursor:pointer;transition:all .2s;margin-top:4px;}
+.btn-login:hover{opacity:.9;transform:translateY(-1px);}
+.btn-login:active{transform:translateY(0);}
+
+.error-msg{color:var(--danger);font-size:12px;text-align:center;margin-top:10px;display:none;padding:8px;background:#2d0f0f;border-radius:8px;}
+.loading-msg{color:var(--accent);font-size:12px;text-align:center;margin-top:10px;display:none;}
+
+/* GUDANG SELECTOR (setelah login) */
+.gudang-selector{display:none;}
+.gudang-selector h3{font-size:16px;font-weight:600;margin-bottom:6px;}
+.gudang-selector p{font-size:13px;color:var(--muted);margin-bottom:20px;}
+.gudang-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.gudang-btn{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:16px 14px;cursor:pointer;text-align:left;transition:all .2s;font-family:var(--font);color:var(--text);}
+.gudang-btn:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 4px 16px rgba(99,102,241,.2);}
+.gudang-btn .icon{font-size:28px;margin-bottom:8px;display:block;}
+.gudang-btn .name{font-size:13px;font-weight:700;display:block;}
+.gudang-btn .type{font-size:11px;color:var(--muted);margin-top:2px;display:block;}
+.gudang-btn.superadmin-btn{grid-column:1/-1;background:#1e1b4b;border-color:var(--accent);display:flex;align-items:center;gap:14px;padding:14px 18px;}
+.gudang-btn.superadmin-btn .icon{font-size:24px;margin:0;}
+.gudang-btn.superadmin-btn .info .name{color:var(--accent);}
+
+/* USER INFO BAR */
+.user-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;padding:10px 14px;background:var(--surface2);border-radius:10px;border:1px solid var(--border);}
+.user-bar .info{font-size:13px;}
+.user-bar .info strong{color:var(--accent);}
+.user-bar .info span{color:var(--muted);font-size:11px;}
+.btn-logout{background:none;border:1px solid var(--border);color:var(--muted);padding:6px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-family:var(--font);}
+.btn-logout:hover{border-color:var(--danger);color:var(--danger);}
+
+/* SYNC STATUS */
+.sync-bar{text-align:center;font-size:11px;color:var(--muted);margin-top:16px;}
+
+/* FOOTER */
+.footer{text-align:center;margin-top:24px;font-size:11px;color:var(--muted);}
+.footer span{color:var(--accent);font-weight:600;}
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<div class="container">
+  <!-- HEADER -->
+  <div class="header">
+    <span class="logo">🏢</span>
+    <h1>SIT-KI</h1>
+    <h2>Sistem Induk Integrasi Terpusat</h2>
+    <div class="badge">PT KASIH INVESTAMA</div>
+  </div>
+
+  <!-- LOGIN BOX -->
+  <div class="login-box" id="login-box">
+    <h3>🔐 Masuk ke Sistem</h3>
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="login-user" placeholder="Masukkan username" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="login-pass" placeholder="Masukkan password">
+    </div>
+    <button class="btn-login" onclick="doLogin()">🚀 Masuk</button>
+    <div class="error-msg" id="error-msg">❌ Username atau password salah!</div>
+    <div class="loading-msg" id="loading-msg">🔄 Memverifikasi akun...</div>
+  </div>
+
+  <!-- GUDANG SELECTOR -->
+  <div class="login-box gudang-selector" id="gudang-selector">
+    <!-- User bar -->
+    <div class="user-bar">
+      <div class="info">
+        <div><strong id="user-name-display">-</strong></div>
+        <div><span id="user-role-display">-</span></div>
+      </div>
+      <button class="btn-logout" onclick="doLogout()">🚪 Keluar</button>
+    </div>
+
+    <h3>🏭 Pilih Gudang</h3>
+    <p id="selector-desc">Pilih gudang yang ingin Anda akses:</p>
+
+    <!-- Super Admin Button (hanya muncul untuk superadmin) -->
+    <div id="superadmin-btn-wrap" style="margin-bottom:12px;display:none">
+      <button class="gudang-btn superadmin-btn" onclick="bukaGudang('dashboard-superadmin.html')">
+        <span class="icon">⚡</span>
+        <div class="info">
+          <span class="name">Dashboard Super Admin</span>
+          <span class="type">Pantau & kelola semua gudang</span>
+        </div>
+      </button>
+    </div>
+
+    <!-- Gudang Grid -->
+    <div class="gudang-grid" id="gudang-grid"></div>
+  </div>
+
+  <!-- SYNC STATUS -->
+  <div class="sync-bar" id="sync-bar">🔄 Menghubungkan ke Firebase...</div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <span>SIT-KI v2.0</span> — PT Kasih Investama © 2026
+  </div>
+</div>
+
+<script>
+// ===== FIREBASE =====
+var firebaseConfig = {
+  apiKey:"AIzaSyAbsbN8Y-C2OMpkw_BJGBYD0wi2z5eVmxY",
+  authDomain:"kasih-ba054.firebaseapp.com",
+  databaseURL:"https://kasih-ba054-default-rtdb.firebaseio.com",
+  projectId:"kasih-ba054",
+  storageBucket:"kasih-ba054.firebasestorage.app",
+  messagingSenderId:"876532068982",
+  appId:"1:876532068982:web:353faf1f76907ff48ae557"
+};
+var fireDB = null, _firebaseReady = false;
+
+function initFirebase() {
+  try {
+    if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    fireDB = firebase.database();
+    _firebaseReady = true;
+    fireDB.ref('.info/connected').on('value', function(snap){
+      var syncBar = document.getElementById('sync-bar');
+      if(snap.val()) {
+        syncBar.innerHTML = '🟢 Firebase Terhubung';
+        syncBar.style.color = 'var(--accent2)';
+      } else {
+        syncBar.innerHTML = '🔴 Offline — Data dari cache lokal';
+        syncBar.style.color = 'var(--danger)';
+      }
+    });
+  } catch(e) {
+    document.getElementById('sync-bar').innerHTML = '🔴 Firebase tidak tersedia';
+    _firebaseReady = false;
+  }
+}
+
+// ===== AKUN SISTEM =====
+// Super Admin - akses semua gudang + dashboard
+var SUPER_ADMINS = {
+  'superadmin': {pass:'sitki2024', role:'superadmin', label:'⚡ Super Admin', gudang:'all'},
+  'bos':        {pass:'bos123',    role:'superadmin', label:'👑 Bos',         gudang:'all'},
+};
+
+// Akun per gudang - role admin/anggota dengan akses 1 gudang
+var GUDANG_ACCOUNTS = {
+  // Spare Part
+  'admin':   {pass:'admin123', role:'admin',   label:'👑 Admin',     gudang:'spare_part'},
+  'anggota': {pass:'1234',     role:'anggota', label:'👤 Anggota',   gudang:'spare_part'},
+  // Kantin
+  'kantin':  {pass:'1234',     role:'anggota', label:'👤 Kantin',    gudang:'kantin'},
+  // Ban
+  'ban':     {pass:'1234',     role:'anggota', label:'👤 Staf Ban',  gudang:'ban'},
+};
+
+// Mapping gudang
+var GUDANG_INFO = {
+  'spare_part': {nama:'Gudang Spare Part', icon:'🏭', file:'wms-gudang-v1.html',    color:'#4f8ef7'},
+  'kantin':     {nama:'Gudang Kantin',     icon:'🍱', file:'gudang-kantin.html',    color:'#f59e0b'},
+  'ban':        {nama:'Gudang Ban',        icon:'🔄', file:'gudang-ban.html',       color:'#10b981'},
+  'distrikI':   {nama:'Distrik I',         icon:'🏪', file:'gudang-distrik-i.html', color:'#7c3aed'},
+  'distrikII':  {nama:'Distrik II',        icon:'🏪', file:'gudang-distrik-ii.html',color:'#0891b2'},
+  'distrikIII': {nama:'Distrik III',       icon:'🏪', file:'gudang-distrik-iii.html',color:'#059669'},
+  'distrikIV':  {nama:'Distrik IV',        icon:'🏪', file:'gudang-distrik-iv.html',color:'#dc2626'},
+  'distrikV':   {nama:'Distrik V',         icon:'🏪', file:'gudang-distrik-v.html', color:'#d97706'},
+  'distrikVI':  {nama:'Distrik VI',        icon:'🏪', file:'gudang-distrik-vi.html',color:'#7c3aed'},
+};
+
+var _currentUser = null;
+var _currentData = null;
+
+// ===== LOGIN =====
+function doLogin() {
+  var user = document.getElementById('login-user').value.trim().toLowerCase();
+  var pass = document.getElementById('login-pass').value;
+  var errEl = document.getElementById('error-msg');
+  var loadEl = document.getElementById('loading-msg');
+
+  errEl.style.display = 'none';
+  loadEl.style.display = 'block';
+
+  // Load akun dari Firebase jika online
+  if(_firebaseReady && fireDB) {
+    // Cek super admin dulu
+    if(SUPER_ADMINS[user] && SUPER_ADMINS[user].pass === pass) {
+      _currentUser = user;
+      _currentData = SUPER_ADMINS[user];
+      loadEl.style.display = 'none';
+      showGudangSelector();
+      return;
+    }
+    // Cek akun lokal
+    if(GUDANG_ACCOUNTS[user] && GUDANG_ACCOUNTS[user].pass === pass) {
+      _currentUser = user;
+      _currentData = GUDANG_ACCOUNTS[user];
+      loadEl.style.display = 'none';
+      // Langsung redirect ke gudang
+      bukaGudang(GUDANG_INFO[_currentData.gudang].file);
+      return;
+    }
+    // Cek akun dari Firebase per gudang
+    checkFirebaseAccounts(user, pass, function(result) {
+      loadEl.style.display = 'none';
+      if(result) {
+        _currentUser = user;
+        _currentData = result;
+        if(result.gudang === 'all') {
+          showGudangSelector();
+        } else {
+          bukaGudang(GUDANG_INFO[result.gudang].file);
+        }
+      } else {
+        errEl.style.display = 'block';
+        document.getElementById('login-pass').value = '';
+      }
+    });
+  } else {
+    // Offline mode - cek akun lokal saja
+    loadEl.style.display = 'none';
+    if(SUPER_ADMINS[user] && SUPER_ADMINS[user].pass === pass) {
+      _currentUser = user;
+      _currentData = SUPER_ADMINS[user];
+      showGudangSelector();
+    } else if(GUDANG_ACCOUNTS[user] && GUDANG_ACCOUNTS[user].pass === pass) {
+      _currentUser = user;
+      _currentData = GUDANG_ACCOUNTS[user];
+      bukaGudang(GUDANG_INFO[_currentData.gudang].file);
+    } else {
+      errEl.style.display = 'block';
+      document.getElementById('login-pass').value = '';
+    }
+  }
+}
+
+function checkFirebaseAccounts(user, pass, callback) {
+  // Cek semua gudang paths
+  var paths = ['wms','kantin','ban','distrikI','distrikII','distrikIII','distrikIV','distrikV','distrikVI'];
+  var gudangIds = ['spare_part','kantin','ban','distrikI','distrikII','distrikIII','distrikIV','distrikV','distrikVI'];
+  var checked = 0;
+  var found = false;
+
+  paths.forEach(function(path, idx) {
+    fireDB.ref(path+'/users/'+user).once('value').then(function(snap) {
+      checked++;
+      if(!found && snap.val() && snap.val().pass === pass) {
+        found = true;
+        callback({
+          pass: pass,
+          role: snap.val().role,
+          label: snap.val().label || (snap.val().role==='admin'?'👑':'👤')+' '+user,
+          gudang: gudangIds[idx]
+        });
+      } else if(checked === paths.length && !found) {
+        callback(null);
+      }
+    }).catch(function() {
+      checked++;
+      if(checked === paths.length && !found) callback(null);
+    });
+  });
+}
+
+function showGudangSelector() {
+  document.getElementById('login-box').style.display = 'none';
+  document.getElementById('gudang-selector').style.display = 'block';
+
+  document.getElementById('user-name-display').textContent = _currentData.label + ' ' + _currentUser;
+  document.getElementById('user-role-display').textContent = _currentData.role === 'superadmin' ? '⚡ Super Admin — Akses Semua Gudang' : '👤 '+_currentData.role;
+
+  // Tampilkan tombol super admin
+  if(_currentData.role === 'superadmin') {
+    document.getElementById('superadmin-btn-wrap').style.display = 'block';
+    document.getElementById('selector-desc').textContent = 'Pilih gudang atau buka dashboard pusat:';
+  }
+
+  // Render gudang grid
+  renderGudangGrid();
+}
+
+function renderGudangGrid() {
+  var grid = document.getElementById('gudang-grid');
+  var gudangKeys = Object.keys(GUDANG_INFO);
+
+  // Load nama gudang dari Firebase jika ada
+  if(_firebaseReady && fireDB) {
+    fireDB.ref('sitki/gudang_settings').once('value').then(function(snap) {
+      var settings = snap.val() || {};
+      grid.innerHTML = gudangKeys.map(function(key) {
+        var g = GUDANG_INFO[key];
+        var nama = (settings[key] && settings[key].nama) ? settings[key].nama : g.nama;
+        var pic = (settings[key] && settings[key].pic) ? settings[key].pic : '';
+        return '<button class="gudang-btn" onclick="bukaGudang(\''+g.file+'\')" style="border-color:'+g.color+'11">' +
+          '<span class="icon">'+g.icon+'</span>' +
+          '<span class="name" style="color:'+g.color+'">'+nama+'</span>' +
+          '<span class="type">'+key+(pic?' • '+pic:'')+'</span>' +
+        '</button>';
+      }).join('');
+    });
+  } else {
+    grid.innerHTML = gudangKeys.map(function(key) {
+      var g = GUDANG_INFO[key];
+      return '<button class="gudang-btn" onclick="bukaGudang(\''+g.file+'\')" style="border-color:'+g.color+'11">' +
+        '<span class="icon">'+g.icon+'</span>' +
+        '<span class="name" style="color:'+g.color+'">'+g.nama+'</span>' +
+        '<span class="type">'+key+'</span>' +
+      '</button>';
+    }).join('');
+  }
+}
+
+function bukaGudang(file) {
+  window.location.href = file;
+}
+
+function doLogout() {
+  _currentUser = null;
+  _currentData = null;
+  document.getElementById('gudang-selector').style.display = 'none';
+  document.getElementById('login-box').style.display = 'block';
+  document.getElementById('login-user').value = '';
+  document.getElementById('login-pass').value = '';
+  document.getElementById('error-msg').style.display = 'none';
+  document.getElementById('superadmin-btn-wrap').style.display = 'none';
+}
+
+// Enter key
+document.addEventListener('keydown', function(e) {
+  if(e.key === 'Enter') doLogin();
+});
+
+// ===== INIT =====
+initFirebase();
+</script>
+</body>
+</html>

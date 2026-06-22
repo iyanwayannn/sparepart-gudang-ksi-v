@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Super Admin — SIT-KI</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<style>
+:root {
+  --bg:#0a0d14;--surface:#12151f;--surface2:#1a1e2e;--border:#252a3d;
+  --accent:#6366f1;--accent2:#10b981;--warn:#f59e0b;--danger:#ef4444;
+  --text:#e2e8f0;--muted:#64748b;--radius:10px;--font:'Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;min-height:100vh;}
+
+/* LOGIN */
+.login-overlay{display:flex;position:fixed;inset:0;background:rgba(5,8,15,.98);z-index:500;align-items:center;justify-content:center;flex-direction:column;}
+.login-box{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:40px 36px;width:90%;max-width:420px;text-align:center;}
+.login-box .logo{font-size:52px;margin-bottom:12px;}
+.login-box h1{font-size:22px;font-weight:800;color:var(--accent);margin-bottom:4px;}
+.login-box h2{font-size:14px;font-weight:400;color:var(--muted);margin-bottom:28px;}
+.login-error{color:var(--danger);font-size:12px;margin-top:8px;display:none;}
+.login-badge{display:inline-block;background:#1e1b4b;color:var(--accent);padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;margin-bottom:20px;}
+
+/* TOPBAR */
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;gap:16px;height:58px;position:sticky;top:0;z-index:100;}
+.topbar .logo{font-weight:800;font-size:17px;color:var(--accent);letter-spacing:1px;white-space:nowrap;}
+.topbar .logo span{color:var(--accent2);}
+.nav-tabs{display:flex;gap:4px;overflow-x:auto;flex:1;}
+.nav-tabs::-webkit-scrollbar{height:0;}
+.nav-tab{padding:8px 16px;border-radius:8px;cursor:pointer;color:var(--muted);font-size:13px;font-weight:500;white-space:nowrap;transition:all .15s;border:none;background:none;}
+.nav-tab:hover{background:var(--surface2);color:var(--text);}
+.nav-tab.active{background:var(--accent);color:#fff;}
+.topbar-right{display:flex;align-items:center;gap:10px;}
+.user-pill{background:#1e1b4b;color:var(--accent);padding:5px 14px;border-radius:20px;font-size:12px;font-weight:700;}
+.logout-btn{background:none;border:1px solid var(--border);color:var(--muted);padding:5px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-family:var(--font);}
+.logout-btn:hover{border-color:var(--danger);color:var(--danger);}
+
+/* STATUS BAR */
+.status-bar{background:var(--surface);border-bottom:1px solid var(--border);padding:6px 24px;display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);}
+
+/* PAGES */
+.page{display:none;padding:24px;max-width:1600px;margin:0 auto;}
+.page.active{display:block;}
+.page-header{margin-bottom:24px;}
+.page-header h2{font-size:20px;font-weight:700;}
+.page-header p{color:var(--muted);font-size:13px;margin-top:4px;}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:16px;}
+.card-title{font-size:15px;font-weight:600;margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+
+/* STATS GRID */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:24px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;transition:border .2s;}
+.stat-card:hover{border-color:var(--accent);}
+.stat-card .icon{font-size:24px;margin-bottom:8px;}
+.stat-card .label{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px;}
+.stat-card .value{font-size:24px;font-weight:800;margin-top:4px;}
+.stat-card .sub{font-size:11px;color:var(--muted);margin-top:2px;}
+.stat-card.indigo .value{color:var(--accent);}
+.stat-card.green .value{color:var(--accent2);}
+.stat-card.yellow .value{color:var(--warn);}
+.stat-card.red .value{color:var(--danger);}
+
+/* GUDANG CARDS GRID */
+.gudang-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:24px;}
+.gudang-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;transition:all .2s;cursor:pointer;}
+.gudang-card:hover{border-color:var(--accent);transform:translateY(-2px);}
+.gudang-card .g-header{display:flex;align-items:center;gap:12px;margin-bottom:14px;}
+.gudang-card .g-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;}
+.gudang-card .g-name{font-weight:700;font-size:15px;}
+.gudang-card .g-type{font-size:11px;color:var(--muted);}
+.gudang-card .g-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px;}
+.gudang-card .g-stat{background:var(--surface2);border-radius:7px;padding:8px;text-align:center;}
+.gudang-card .g-stat .val{font-weight:700;font-size:16px;}
+.gudang-card .g-stat .lbl{font-size:10px;color:var(--muted);}
+.gudang-card .g-footer{display:flex;gap:6px;}
+.gudang-card .g-status{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:20px;}
+.g-status.online{background:#0d2818;color:var(--accent2);}
+.g-status.offline{background:#2d0f0f;color:var(--danger);}
+
+/* FORMS */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;}
+.form-group{display:flex;flex-direction:column;gap:5px;}
+.form-group label{font-size:12px;color:var(--muted);font-weight:500;}
+input,select,textarea{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 12px;font-size:13px;font-family:var(--font);outline:none;width:100%;transition:border .15s;}
+input:focus,select:focus{border-color:var(--accent);}
+
+/* BUTTONS */
+.btn{padding:9px 18px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:600;font-family:var(--font);display:inline-flex;align-items:center;gap:6px;transition:all .15s;}
+.btn-primary{background:var(--accent);color:#fff;}
+.btn-primary:hover{opacity:.9;}
+.btn-success{background:var(--accent2);color:#fff;}
+.btn-danger{background:var(--danger);color:#fff;}
+.btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+.btn-warn{background:var(--warn);color:#111;}
+.btn-sm{padding:6px 12px;font-size:12px;}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
+
+/* TABLES */
+.table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border);}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+thead th{background:var(--surface2);color:var(--muted);padding:10px 14px;text-align:left;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;border-bottom:1px solid var(--border);}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s;}
+tbody tr:last-child{border-bottom:none;}
+tbody tr:hover{background:var(--surface2);}
+tbody td{padding:10px 14px;vertical-align:middle;}
+
+/* BADGES */
+.badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;}
+.badge-green{background:#0d2818;color:var(--accent2);}
+.badge-red{background:#2d0f0f;color:var(--danger);}
+.badge-warn{background:#2d1f08;color:var(--warn);}
+.badge-indigo{background:#1e1b4b;color:var(--accent);}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:200;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;width:90%;max-width:580px;max-height:90vh;overflow-y:auto;}
+.modal-title{font-size:17px;font-weight:700;margin-bottom:18px;}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0d2818;border:1px solid var(--accent2);color:var(--accent2);padding:10px 24px;border-radius:30px;font-size:13px;font-weight:600;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;}
+.toast.error{background:#2d0f0f;border-color:var(--danger);color:var(--danger);}
+
+/* LOG */
+.log-item{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);}
+.log-item:last-child{border-bottom:none;}
+.log-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+.log-content .action{font-weight:600;font-size:13px;}
+.log-content .meta{font-size:11px;color:var(--muted);margin-top:2px;}
+
+.sep{height:1px;background:var(--border);margin:16px 0;}
+.empty-state{text-align:center;padding:48px;color:var(--muted);}
+.empty-state .icon{font-size:40px;margin-bottom:10px;}
+.filter-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;}
+.filter-row .form-group{min-width:160px;}
+
+/* COLOR DOTS */
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;}
+.dot-green{background:var(--accent2);}
+.dot-red{background:var(--danger);}
+.dot-yellow{background:var(--warn);}
+
+/* BOTTOM NAV */
+.bottom-nav {
+  display: none;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: var(--surface); border-top: 1px solid var(--border);
+  z-index: 100; height: 60px;
+}
+.bnav-tab {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 2px; border: none; background: none;
+  color: var(--muted); cursor: pointer; font-size: 10px;
+  font-family: var(--font); transition: all .15s; padding: 4px;
+}
+.bnav-tab span:first-child { font-size: 18px; }
+.bnav-tab.active { color: var(--accent); }
+
+@media (max-width: 768px) {
+  .bottom-nav { display: flex; }
+  .page { padding-bottom: 80px !important; }
+  .nav-tabs { display: none !important; }
+  .topbar { padding: 0 14px; }
+  .topbar .logo { font-size: 15px; }
+  .user-pill { font-size: 11px; padding: 4px 10px; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .gudang-grid { grid-template-columns: 1fr; }
+}
+
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+
+@media(max-width:768px){
+  .page{padding:16px;}
+  .gudang-grid{grid-template-columns:1fr;}
+  .stats-grid{grid-template-columns:1fr 1fr;}
+  .nav-tabs{display:none;}
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login-overlay" id="login-overlay">
+  <div class="login-box">
+    <div class="logo">🏢</div>
+    <div class="login-badge">⚡ SUPER ADMIN ACCESS</div>
+    <h1>SIT-KI</h1>
+    <h2>Sistem Induk Integrasi Terpusat<br>PT Kasih Investama</h2>
+    <input type="text" id="login-user" placeholder="Username Super Admin" style="margin-bottom:10px">
+    <input type="password" id="login-pass" placeholder="Password">
+    <button class="btn btn-primary" style="width:100%;margin-top:12px;padding:12px" onclick="doLogin()">🔐 Masuk ke Dashboard</button>
+    <div class="login-error" id="login-error">Username atau password salah!</div>
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">🏢 SIT-<span>KI</span></div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('dashboard')">📊 Dashboard</button>
+    <button class="nav-tab" onclick="showPage('gudang')">🏭 Kelola Gudang</button>
+    <button class="nav-tab" onclick="showPage('akun')">👥 Kelola Akun</button>
+    <button class="nav-tab" onclick="showPage('laporan')">📋 Laporan Global</button>
+    <button class="nav-tab" onclick="showPage('log')">📜 Log Aktivitas</button>
+  </div>
+  <div class="topbar-right">
+    <span id="sync-status" style="font-size:12px;color:var(--accent2)">🔄</span>
+    <span id="user-badge" class="user-pill"></span>
+    <button class="logout-btn" onclick="doLogout()">Keluar</button>
+  </div>
+</div>
+
+<!-- STATUS BAR -->
+<div class="status-bar">
+  <span>🏢 PT Kasih Investama</span>
+  <span>|</span>
+  <span id="status-time"></span>
+  <span>|</span>
+  <span>Gudang Online: <strong id="status-online" style="color:var(--accent2)">0</strong>/9</span>
+  <span>|</span>
+  <span>Total Stok: <strong id="status-stok" style="color:var(--warn)">-</strong></span>
+</div>
+
+<div class="toast" id="toast"></div>
+
+
+<!-- BOTTOM NAV (Mobile) -->
+<div class="bottom-nav">
+  <button class="bnav-tab active" onclick="showPage('dashboard')" id="bnav-dashboard"><span>📊</span><span>Dashboard</span></button>
+  <button class="bnav-tab" onclick="showPage('gudang')" id="bnav-gudang"><span>🏭</span><span>Gudang</span></button>
+  <button class="bnav-tab" onclick="showPage('akun')" id="bnav-akun"><span>👥</span><span>Akun</span></button>
+  <button class="bnav-tab" onclick="showPage('laporan')" id="bnav-laporan"><span>📋</span><span>Laporan</span></button>
+  <button class="bnav-tab" onclick="showPage('log')" id="bnav-log"><span>📜</span><span>Log</span></button>
+</div>
+
+<!-- ===== DASHBOARD ===== -->
+<div id="page-dashboard" class="page active">
+  <div class="page-header">
+    <h2>📊 Dashboard Super Admin</h2>
+    <p>Pantau semua gudang PT Kasih Investama secara real-time</p>
+  </div>
+
+  <!-- Global Stats -->
+  <div class="stats-grid" id="global-stats"></div>
+
+  <!-- Gudang Cards -->
+  <div class="card">
+    <div class="card-title">🏭 Status Semua Gudang</div>
+    <div class="gudang-grid" id="gudang-grid"></div>
+  </div>
+
+  <!-- Quick Actions -->
+  <div class="card">
+    <div class="card-title">⚡ Aksi Cepat</div>
+    <div class="btn-row">
+      <button class="btn btn-success" onclick="exportGlobalExcel()">📥 Export Semua Data</button>
+      <button class="btn btn-warn" onclick="kirimLaporanGlobalWA()">💬 Kirim Laporan WA</button>
+      <button class="btn btn-primary" onclick="refreshAllData()">🔄 Refresh Semua Data</button>
+      <button class="btn btn-ghost" onclick="showPage('log')">📜 Lihat Log Aktivitas</button>
+    </div>
+  </div>
+
+  <!-- Stok Kritis Global -->
+  <div class="card">
+    <div class="card-title">⚠️ Stok Kritis / Habis Semua Gudang</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Gudang</th><th>Nama Barang</th><th>Stok</th><th>Min Aman</th><th>Status</th></tr></thead>
+        <tbody id="kritis-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== KELOLA GUDANG ===== -->
+<div id="page-gudang" class="page">
+  <div class="page-header">
+    <h2>🏭 Kelola Gudang</h2>
+    <p>Ubah nama, warna, dan pengaturan masing-masing gudang</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title">✏️ Pengaturan Gudang</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Kode</th><th>Nama Gudang</th><th>Tipe</th><th>Firebase Path</th><th>Link</th><th>Aksi</th></tr></thead>
+        <tbody id="gudang-settings-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Edit Gudang -->
+<div class="modal-overlay" id="edit-gudang-modal">
+  <div class="modal">
+    <div class="modal-title">✏️ Edit Nama Gudang</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Nama Gudang *</label><input id="eg-nama" placeholder="Contoh: Gudang Betara"></div>
+      <div class="form-group"><label>Deskripsi</label><input id="eg-desc" placeholder="Deskripsi singkat"></div>
+      <div class="form-group"><label>PIC / Kepala Gudang</label><input id="eg-pic" placeholder="Nama penanggung jawab"></div>
+      <div class="form-group"><label>Lokasi</label><input id="eg-lokasi" placeholder="Alamat / lokasi gudang"></div>
+    </div>
+    <input type="hidden" id="eg-id">
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="document.getElementById('edit-gudang-modal').classList.remove('open')">Batal</button>
+      <button class="btn btn-primary" onclick="saveGudangSettings()">💾 Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== KELOLA AKUN ===== -->
+<div id="page-akun" class="page">
+  <div class="page-header">
+    <h2>👥 Kelola Akun Semua Gudang</h2>
+    <p>Tambah, edit, atau hapus akun untuk setiap gudang dari satu tempat</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title">➕ Tambah Akun Baru</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Gudang *</label>
+        <select id="ak-gudang">
+          <option value="">-- Pilih Gudang --</option>
+          <option value="spare_part">🏭 Gudang Spare Part</option>
+          <option value="kantin">🍱 Gudang Kantin</option>
+          <option value="ban">🔄 Gudang Ban</option>
+          <option value="distrikI">🏪 Distrik I</option>
+          <option value="distrikII">🏪 Distrik II</option>
+          <option value="distrikIII">🏪 Distrik III</option>
+          <option value="distrikIV">🏪 Distrik IV</option>
+          <option value="distrikV">🏪 Distrik V</option>
+          <option value="distrikVI">🏪 Distrik VI</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Username *</label><input id="ak-user" placeholder="username" autocomplete="off"></div>
+      <div class="form-group"><label>Password *</label><input id="ak-pass" type="password" placeholder="Min 4 karakter"></div>
+      <div class="form-group"><label>Role *</label>
+        <select id="ak-role">
+          <option value="admin">👑 Admin</option>
+          <option value="anggota">👤 Anggota</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Nama Tampil</label><input id="ak-label" placeholder="Contoh: Iyan (Admin)"></div>
+    </div>
+    <input type="hidden" id="ak-edit-gudang">
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveAkunGudang()">💾 Simpan Akun</button>
+      <button class="btn btn-ghost" onclick="resetAkunForm()">↺ Reset</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📋 Semua Akun Per Gudang</div>
+    <div class="filter-row">
+      <div class="form-group"><label>Filter Gudang</label>
+        <select id="akun-filter-gudang" onchange="renderSemuaAkun()">
+          <option value="">Semua Gudang</option>
+          <option value="spare_part">Spare Part</option>
+          <option value="kantin">Kantin</option>
+          <option value="ban">Ban</option>
+          <option value="distrikI">Distrik I</option>
+          <option value="distrikII">Distrik II</option>
+          <option value="distrikIII">Distrik III</option>
+          <option value="distrikIV">Distrik IV</option>
+          <option value="distrikV">Distrik V</option>
+          <option value="distrikVI">Distrik VI</option>
+        </select>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="loadAllAkun()">🔄 Refresh</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Gudang</th><th>Username</th><th>Nama Tampil</th><th>Role</th><th>Aksi</th></tr></thead>
+        <tbody id="semua-akun-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== LAPORAN GLOBAL ===== -->
+<div id="page-laporan" class="page">
+  <div class="page-header">
+    <h2>📋 Laporan Global</h2>
+    <p>Ringkasan laporan semua gudang dalam satu tempat</p>
+  </div>
+
+  <div class="card">
+    <div class="filter-row">
+      <div class="form-group"><label>Gudang</label>
+        <select id="lap-gudang">
+          <option value="">Semua Gudang</option>
+          <option value="spare_part">Spare Part</option>
+          <option value="kantin">Kantin</option>
+          <option value="ban">Ban</option>
+          <option value="distrikI">Distrik I</option>
+          <option value="distrikII">Distrik II</option>
+          <option value="distrikIII">Distrik III</option>
+          <option value="distrikIV">Distrik IV</option>
+          <option value="distrikV">Distrik V</option>
+          <option value="distrikVI">Distrik VI</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Dari Tanggal</label><input id="lap-dari" type="date"></div>
+      <div class="form-group"><label>Sampai Tanggal</label><input id="lap-sampai" type="date"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="renderLaporanGlobal()">🔍 Tampilkan</button>
+      <button class="btn btn-success" onclick="exportGlobalExcel()">📥 Export Excel</button>
+      <button class="btn btn-warn" onclick="kirimLaporanGlobalWA()">💬 Kirim WA</button>
+    </div>
+  </div>
+
+  <div class="stats-grid" id="lap-global-stats"></div>
+
+  <div class="card">
+    <div class="card-title">📊 Ringkasan Per Gudang</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Gudang</th><th>Total Item Master</th><th>Total Masuk</th><th>Total Keluar</th><th>Stok Kritis</th><th>Stok Habis</th></tr></thead>
+        <tbody id="lap-global-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== LOG AKTIVITAS ===== -->
+<div id="page-log" class="page">
+  <div class="page-header">
+    <h2>📜 Log Aktivitas Global</h2>
+    <p>Rekam jejak semua aktivitas di semua gudang</p>
+  </div>
+  <div class="card">
+    <div class="filter-row">
+      <div class="form-group"><label>Gudang</label>
+        <select id="log-gudang" onchange="loadLog()">
+          <option value="wms">Spare Part</option>
+          <option value="kantin">Kantin</option>
+          <option value="ban">Ban</option>
+          <option value="distrikI">Distrik I</option>
+          <option value="distrikII">Distrik II</option>
+          <option value="distrikIII">Distrik III</option>
+          <option value="distrikIV">Distrik IV</option>
+          <option value="distrikV">Distrik V</option>
+          <option value="distrikVI">Distrik VI</option>
+        </select>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="loadLog()">🔄 Refresh</button>
+    </div>
+    <div id="log-content">
+      <div class="empty-state"><div class="icon">📜</div>Pilih gudang untuk lihat log</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== FIREBASE =====
+var firebaseConfig = {
+  apiKey:"AIzaSyAbsbN8Y-C2OMpkw_BJGBYD0wi2z5eVmxY",
+  authDomain:"kasih-ba054.firebaseapp.com",
+  databaseURL:"https://kasih-ba054-default-rtdb.firebaseio.com",
+  projectId:"kasih-ba054",
+  storageBucket:"kasih-ba054.firebasestorage.app",
+  messagingSenderId:"876532068982",
+  appId:"1:876532068982:web:353faf1f76907ff48ae557"
+};
+var fireDB = null, _firebaseReady = false;
+function initFirebase() {
+  try {
+    if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    fireDB = firebase.database();
+    _firebaseReady = true;
+    fireDB.ref('.info/connected').on('value', function(snap){
+      updateSyncStatus(snap.val()?'online':'offline');
+    });
+  } catch(e) { _firebaseReady=false; updateSyncStatus('offline'); }
+}
+
+// ===== GUDANG CONFIG =====
+var GUDANG_LIST = [
+  {id:'spare_part', path:'wms', nama:'Gudang Spare Part', icon:'🏭', tipe:'Spare Part', color:'#4f8ef7', desc:'', pic:'', lokasi:''},
+  {id:'kantin',     path:'kantin', nama:'Gudang Kantin', icon:'🍱', tipe:'Kantin', color:'#f59e0b', desc:'', pic:'', lokasi:''},
+  {id:'ban',        path:'ban', nama:'Gudang Ban', icon:'🔄', tipe:'Ban & Velg', color:'#10b981', desc:'', pic:'', lokasi:''},
+  {id:'distrikI',   path:'distrikI', nama:'Gudang Distrik I', icon:'🏪', tipe:'Distrik', color:'#7c3aed', desc:'', pic:'', lokasi:''},
+  {id:'distrikII',  path:'distrikII', nama:'Gudang Distrik II', icon:'🏪', tipe:'Distrik', color:'#0891b2', desc:'', pic:'', lokasi:''},
+  {id:'distrikIII', path:'distrikIII', nama:'Gudang Distrik III', icon:'🏪', tipe:'Distrik', color:'#059669', desc:'', pic:'', lokasi:''},
+  {id:'distrikIV',  path:'distrikIV', nama:'Gudang Distrik IV', icon:'🏪', tipe:'Distrik', color:'#dc2626', desc:'', pic:'', lokasi:''},
+  {id:'distrikV',   path:'distrikV', nama:'Gudang Distrik V', icon:'🏪', tipe:'Distrik', color:'#d97706', desc:'', pic:'', lokasi:''},
+  {id:'distrikVI',  path:'distrikVI', nama:'Gudang Distrik VI', icon:'🏪', tipe:'Distrik', color:'#7c3aed', desc:'', pic:'', lokasi:''},
+];
+
+// Load nama gudang dari Firebase
+function loadGudangSettings() {
+  if(!_firebaseReady||!fireDB) return;
+  fireDB.ref('sitki/gudang_settings').once('value').then(function(snap){
+    var val = snap.val();
+    if(val) {
+      GUDANG_LIST.forEach(function(g) {
+        if(val[g.id]) {
+          g.nama = val[g.id].nama || g.nama;
+          g.desc = val[g.id].desc || '';
+          g.pic = val[g.id].pic || '';
+          g.lokasi = val[g.id].lokasi || '';
+        }
+      });
+    }
+    renderGudangSettings();
+    renderGudangGrid();
+  });
+}
+
+function saveGudangSettings() {
+  var id = document.getElementById('eg-id').value;
+  var g = GUDANG_LIST.find(function(x){ return x.id===id; });
+  if(!g) return;
+  g.nama = document.getElementById('eg-nama').value.trim() || g.nama;
+  g.desc = document.getElementById('eg-desc').value.trim();
+  g.pic = document.getElementById('eg-pic').value.trim();
+  g.lokasi = document.getElementById('eg-lokasi').value.trim();
+
+  if(_firebaseReady&&fireDB) {
+    var settings = {};
+    GUDANG_LIST.forEach(function(gx){
+      settings[gx.id] = {nama:gx.nama, desc:gx.desc, pic:gx.pic, lokasi:gx.lokasi};
+    });
+    fireDB.ref('sitki/gudang_settings').set(settings);
+  }
+  document.getElementById('edit-gudang-modal').classList.remove('open');
+  renderGudangSettings();
+  renderGudangGrid();
+  showToast('✅ Nama gudang berhasil diubah!');
+}
+
+function openEditGudang(id) {
+  var g = GUDANG_LIST.find(function(x){ return x.id===id; });
+  if(!g) return;
+  document.getElementById('eg-id').value = id;
+  document.getElementById('eg-nama').value = g.nama;
+  document.getElementById('eg-desc').value = g.desc||'';
+  document.getElementById('eg-pic').value = g.pic||'';
+  document.getElementById('eg-lokasi').value = g.lokasi||'';
+  document.getElementById('edit-gudang-modal').classList.add('open');
+}
+
+// ===== DATA STORAGE =====
+var allData = {}; // {gudangId: {master:[], masuk:[], keluar:[], users:{}}}
+
+function loadAllData() {
+  if(!_firebaseReady||!fireDB) return;
+  var loaded = 0;
+  GUDANG_LIST.forEach(function(g) {
+    if(!allData[g.id]) allData[g.id] = {master:[],masuk:[],keluar:[],users:{}};
+    // Load master
+    fireDB.ref(g.path+'/master').once('value').then(function(snap){
+      var v=snap.val();
+      if(v) allData[g.id].master=Array.isArray(v)?v:Object.values(v);
+      loaded++;
+      if(loaded>=GUDANG_LIST.length*3) { renderDashboard(); renderGudangGrid(); }
+    });
+    // Load masuk
+    fireDB.ref(g.path+'/masuk').once('value').then(function(snap){
+      var v=snap.val();
+      if(v) allData[g.id].masuk=Array.isArray(v)?v:Object.values(v);
+      loaded++;
+      if(loaded>=GUDANG_LIST.length*3) { renderDashboard(); renderGudangGrid(); }
+    });
+    // Load keluar
+    fireDB.ref(g.path+'/keluar').once('value').then(function(snap){
+      var v=snap.val();
+      if(v) allData[g.id].keluar=Array.isArray(v)?v:Object.values(v);
+      loaded++;
+      if(loaded>=GUDANG_LIST.length*3) { renderDashboard(); renderGudangGrid(); }
+    });
+  });
+}
+
+function refreshAllData() {
+  allData = {};
+  showToast('🔄 Memuat ulang semua data...');
+  loadAllData();
+  loadAllAkun();
+}
+
+// ===== UTILS =====
+function rp(n) { return 'Rp '+Number(n||0).toLocaleString('id-ID'); }
+function today() { return new Date().toISOString().slice(0,10); }
+function fmtDate(d) { if(!d) return '-'; var p=d.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; }
+function showToast(msg, isError) {
+  var t=document.getElementById('toast');
+  t.textContent=msg; t.className='toast show'+(isError?' error':'');
+  setTimeout(function(){ t.className='toast'; }, 2800);
+}
+function updateSyncStatus(s) {
+  var el=document.getElementById('sync-status'); if(!el) return;
+  if(s==='online'){el.innerHTML='🟢 Firebase Connected';el.style.color='var(--accent2)';}
+  else if(s==='syncing'){el.innerHTML='🔄 Syncing...';el.style.color='var(--warn)';}
+  else{el.innerHTML='🔴 Offline';el.style.color='var(--danger)';}
+}
+function exportCSV(data, filename) {
+  if(!data||!data.length) return alert('Tidak ada data!');
+  var headers=Object.keys(data[0]);
+  var rows=[headers.join(';')];
+  data.forEach(function(row){
+    rows.push(headers.map(function(h){
+      var v=row[h]===null||row[h]===undefined?'':row[h];
+      v=String(v).replace(/"/g,'""');
+      if(v.includes(';')||v.includes('"')) v='"'+v+'"';
+      return v;
+    }).join(';'));
+  });
+  var csv='\uFEFF'+rows.join('\n');
+  var blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a'); a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+// ===== LOGIN =====
+var SUPER_ADMINS = {
+  'superadmin': {pass:'sitki2024',role:'superadmin',label:'⚡ Super Admin'},
+  'bos': {pass:'bos123',role:'superadmin',label:'👑 Bos'}
+};
+var _currentUser=null, _currentRole=null;
+
+function doLogin() {
+  var user=document.getElementById('login-user').value.trim().toLowerCase();
+  var pass=document.getElementById('login-pass').value;
+  var err=document.getElementById('login-error');
+  // Load dari localStorage
+  try { var saved=localStorage.getItem('sitki_superadmin'); if(saved){var p=JSON.parse(saved);Object.keys(p).forEach(function(k){SUPER_ADMINS[k]=p[k];});} } catch(e){}
+  if(SUPER_ADMINS[user]&&SUPER_ADMINS[user].pass===pass) {
+    _currentUser=user; _currentRole=SUPER_ADMINS[user].role;
+    document.getElementById('login-overlay').style.display='none';
+    document.getElementById('user-badge').textContent=SUPER_ADMINS[user].label+' '+user;
+    err.style.display='none';
+    loadGudangSettings();
+    loadAllData();
+    loadAllAkun();
+    startClock();
+    showToast('✅ Selamat datang, '+user+'!');
+  } else {
+    err.style.display='block';
+    document.getElementById('login-pass').value='';
+  }
+}
+function doLogout() {
+  if(!confirm('Yakin keluar?')) return;
+  document.getElementById('login-overlay').style.display='flex';
+  document.getElementById('login-user').value='';
+  document.getElementById('login-pass').value='';
+  _currentUser=null;
+}
+document.addEventListener('keydown',function(e){ if(e.key==='Enter') doLogin(); });
+
+// ===== NAVIGATION =====
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); p.style.display=''; });
+  document.querySelectorAll('.nav-tab').forEach(function(t){ t.classList.remove('active'); });
+  document.querySelectorAll('.bnav-tab').forEach(function(t){ t.classList.remove('active'); });
+  
+  var pg=document.getElementById('page-'+name);
+  if(pg){ pg.classList.add('active'); pg.style.display='block'; }
+  
+  // Update top nav
+  var tabs=['dashboard','gudang','akun','laporan','log'];
+  var tabEls=document.querySelectorAll('.nav-tab');
+  var idx=tabs.indexOf(name);
+  if(idx>=0&&tabEls[idx]) tabEls[idx].classList.add('active');
+  
+  // Update bottom nav
+  var bnavEl=document.getElementById('bnav-'+name);
+  if(bnavEl) bnavEl.classList.add('active');
+  
+  if(name==='dashboard') renderDashboard();
+  if(name==='gudang') renderGudangSettings();
+  if(name==='akun') renderSemuaAkun();
+  if(name==='laporan') renderLaporanGlobal();
+  if(name==='log') {}
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ===== CLOCK =====
+function startClock() {
+  function tick() {
+    var el=document.getElementById('status-time');
+    if(el) el.textContent = new Date().toLocaleString('id-ID');
+  }
+  tick();
+  setInterval(tick, 1000);
+}
+
+// ===== DASHBOARD =====
+function renderDashboard() {
+  var totalMaster=0, totalMasuk=0, totalKeluar=0, totalKritis=0, totalHabis=0;
+  var kritisRows = [];
+
+  GUDANG_LIST.forEach(function(g) {
+    var d = allData[g.id]||{master:[],masuk:[],keluar:[]};
+    totalMaster += d.master.length;
+    totalMasuk += d.masuk.length;
+    totalKeluar += d.keluar.length;
+    d.master.forEach(function(b){
+      if(b.jumlah<=0) {
+        totalHabis++;
+        kritisRows.push({gudang:g.nama, icon:g.icon, nama:b.nama, stok:b.jumlah, min:b.aman||5, status:'HABIS'});
+      } else if(b.jumlah<(b.aman||5)) {
+        totalKritis++;
+        kritisRows.push({gudang:g.nama, icon:g.icon, nama:b.nama, stok:b.jumlah, min:b.aman||5, status:'KRITIS'});
+      }
+    });
+  });
+
+  document.getElementById('global-stats').innerHTML =
+    '<div class="stat-card indigo"><div class="icon">📦</div><div class="label">Total Item Master</div><div class="value">'+totalMaster+'</div><div class="sub">Semua gudang</div></div>'+
+    '<div class="stat-card green"><div class="icon">⬇️</div><div class="label">Total Transaksi Masuk</div><div class="value">'+totalMasuk+'</div><div class="sub">Semua gudang</div></div>'+
+    '<div class="stat-card red"><div class="icon">⬆️</div><div class="label">Total Transaksi Keluar</div><div class="value">'+totalKeluar+'</div><div class="sub">Semua gudang</div></div>'+
+    '<div class="stat-card yellow"><div class="icon">⚠️</div><div class="label">Stok Kritis</div><div class="value">'+totalKritis+'</div><div class="sub">Perlu perhatian</div></div>'+
+    '<div class="stat-card red"><div class="icon">🚨</div><div class="label">Stok Habis</div><div class="value">'+totalHabis+'</div><div class="sub">Segera restock</div></div>'+
+    '<div class="stat-card indigo"><div class="icon">🏭</div><div class="label">Total Gudang</div><div class="value">'+GUDANG_LIST.length+'</div><div class="sub">Aktif</div></div>';
+
+  document.getElementById('status-stok').textContent = totalMaster + ' item';
+
+  // Kritis table
+  var tbody=document.getElementById('kritis-tbody');
+  if(!kritisRows.length) {
+    tbody.innerHTML='<tr><td colspan="5"><div class="empty-state"><div class="icon">✅</div>Semua stok dalam kondisi aman</div></td></tr>';
+  } else {
+    tbody.innerHTML=kritisRows.map(function(r,i){
+      var badge=r.status==='HABIS'?'<span class="badge badge-red">HABIS</span>':'<span class="badge badge-warn">KRITIS</span>';
+      return '<tr><td>'+r.icon+' '+r.gudang+'</td><td>'+r.nama+'</td><td><strong>'+r.stok+'</strong></td><td>'+r.min+'</td><td>'+badge+'</td></tr>';
+    }).join('');
+  }
+}
+
+function renderGudangGrid() {
+  var grid=document.getElementById('gudang-grid');
+  document.getElementById('status-online').textContent = GUDANG_LIST.length;
+
+  grid.innerHTML = GUDANG_LIST.map(function(g) {
+    var d=allData[g.id]||{master:[],masuk:[],keluar:[]};
+    var kritis=d.master.filter(function(b){ return b.jumlah>0&&b.jumlah<(b.aman||5); }).length;
+    var habis=d.master.filter(function(b){ return b.jumlah<=0; }).length;
+    return '<div class="gudang-card" onclick="openGudangDetail(\''+g.id+'\')">' +
+      '<div class="g-header">' +
+        '<div class="g-icon" style="background:'+g.color+'22;color:'+g.color+'">'+g.icon+'</div>' +
+        '<div><div class="g-name">'+g.nama+'</div><div class="g-type">'+g.tipe+(g.pic?' • '+g.pic:'')+'</div></div>' +
+      '</div>' +
+      '<div class="g-stats">' +
+        '<div class="g-stat"><div class="val" style="color:'+g.color+'">'+d.master.length+'</div><div class="lbl">Item</div></div>' +
+        '<div class="g-stat"><div class="val" style="color:var(--warn)">'+kritis+'</div><div class="lbl">Kritis</div></div>' +
+        '<div class="g-stat"><div class="val" style="color:var(--danger)">'+habis+'</div><div class="lbl">Habis</div></div>' +
+      '</div>' +
+      '<div class="g-footer">' +
+        '<span class="g-status online"><span class="dot dot-green"></span>Online</span>' +
+        '<span style="font-size:11px;color:var(--muted);margin-left:8px">'+d.masuk.length+' masuk • '+d.keluar.length+' keluar</span>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function openGudangDetail(id) {
+  showPage('laporan');
+  document.getElementById('lap-gudang').value = id;
+  renderLaporanGlobal();
+}
+
+// ===== GUDANG SETTINGS TABLE =====
+function renderGudangSettings() {
+  var tbody=document.getElementById('gudang-settings-tbody');
+  tbody.innerHTML=GUDANG_LIST.map(function(g,i){
+    return '<tr>' +
+      '<td>'+(i+1)+'</td>' +
+      '<td><span style="background:'+g.color+'22;color:'+g.color+';padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700">'+g.id+'</span></td>' +
+      '<td><strong>'+g.icon+' '+g.nama+'</strong>'+(g.pic?'<br><span style="font-size:11px;color:var(--muted)">PIC: '+g.pic+'</span>':'')+'</td>' +
+      '<td>'+g.tipe+'</td>' +
+      '<td><code style="font-size:11px;color:var(--muted)">'+g.path+'</code></td>' +
+      '<td><a href="#" style="color:var(--accent);font-size:12px" onclick="copyLink(\''+g.id+'\')">📋 Salin Link</a></td>' +
+      '<td><button class="btn btn-ghost btn-sm" onclick="openEditGudang(\''+g.id+'\')">✏️ Ubah Nama</button></td>' +
+    '</tr>';
+  }).join('');
+}
+
+function copyLink(gudangId) {
+  var links = {
+    'spare_part': 'wms-gudang-v1.html',
+    'kantin': 'gudang-kantin.html',
+    'ban': 'gudang-ban.html',
+    'distrikI': 'gudang-distrik-i.html',
+    'distrikII': 'gudang-distrik-ii.html',
+    'distrikIII': 'gudang-distrik-iii.html',
+    'distrikIV': 'gudang-distrik-iv.html',
+    'distrikV': 'gudang-distrik-v.html',
+    'distrikVI': 'gudang-distrik-vi.html',
+  };
+  var link = window.location.origin + '/' + (links[gudangId]||'');
+  navigator.clipboard.writeText(link).then(function(){
+    showToast('✅ Link disalin: '+link);
+  }).catch(function(){
+    showToast('Link: '+link);
+  });
+}
+
+// ===== KELOLA AKUN PER GUDANG =====
+var allAkun = {}; // {gudangPath: {username: {...}}}
+
+function loadAllAkun() {
+  if(!_firebaseReady||!fireDB) return;
+  GUDANG_LIST.forEach(function(g) {
+    fireDB.ref(g.path+'/users').once('value').then(function(snap){
+      var val=snap.val();
+      allAkun[g.id] = val || {};
+      renderSemuaAkun();
+    });
+  });
+}
+
+function saveAkunGudang() {
+  var gudangId=document.getElementById('ak-gudang').value;
+  var username=document.getElementById('ak-user').value.trim().toLowerCase();
+  var pass=document.getElementById('ak-pass').value;
+  var role=document.getElementById('ak-role').value;
+  var label=document.getElementById('ak-label').value.trim();
+
+  if(!gudangId) return showToast('Pilih gudang!',true);
+  if(!username) return showToast('Username wajib!',true);
+  if(!pass||pass.length<4) return showToast('Password min 4 karakter!',true);
+
+  var g=GUDANG_LIST.find(function(x){ return x.id===gudangId; });
+  if(!g) return;
+
+  var icon=role==='admin'?'👑':'👤';
+  var akunData={pass:pass,role:role,label:label||(icon+' '+username)};
+
+  if(_firebaseReady&&fireDB) {
+    fireDB.ref(g.path+'/users/'+username).set(akunData).then(function(){
+      if(!allAkun[gudangId]) allAkun[gudangId]={};
+      allAkun[gudangId][username]=akunData;
+      resetAkunForm();
+      renderSemuaAkun();
+      showToast('✅ Akun '+username+' berhasil ditambahkan ke '+g.nama+'!');
+    });
+  }
+}
+
+function resetAkunForm() {
+  ['ak-user','ak-pass','ak-label'].forEach(function(id){ document.getElementById(id).value=''; });
+  document.getElementById('ak-gudang').value='';
+  document.getElementById('ak-role').value='anggota';
+}
+
+function deleteAkunGudang(gudangId, username) {
+  var g=GUDANG_LIST.find(function(x){ return x.id===gudangId; }); if(!g) return;
+  if(username==='admin') return showToast('Akun admin tidak bisa dihapus!',true);
+  if(!confirm('Hapus akun '+username+' dari '+g.nama+'?')) return;
+  if(_firebaseReady&&fireDB) {
+    fireDB.ref(g.path+'/users/'+username).remove().then(function(){
+      if(allAkun[gudangId]) delete allAkun[gudangId][username];
+      renderSemuaAkun();
+      showToast('🗑️ Akun dihapus dari '+g.nama);
+    });
+  }
+}
+
+function renderSemuaAkun() {
+  var filterGudang=document.getElementById('akun-filter-gudang').value;
+  var tbody=document.getElementById('semua-akun-tbody');
+  var rows=[];
+  var no=1;
+  GUDANG_LIST.forEach(function(g){
+    if(filterGudang&&g.id!==filterGudang) return;
+    var akuns=allAkun[g.id]||{};
+    Object.keys(akuns).forEach(function(username){
+      var u=akuns[username];
+      var roleBg=u.role==='admin'?'#1e1b4b':'#0d2818';
+      var roleColor=u.role==='admin'?'var(--accent)':'var(--accent2)';
+      rows.push('<tr>'+
+        '<td>'+no+'</td>'+
+        '<td><span style="background:'+g.color+'22;color:'+g.color+';padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700">'+g.icon+' '+g.nama+'</span></td>'+
+        '<td><strong>'+username+'</strong></td>'+
+        '<td>'+(u.label||'-')+'</td>'+
+        '<td><span style="background:'+roleBg+';color:'+roleColor+';padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700">'+(u.role==='admin'?'👑 Admin':'👤 Anggota')+'</span></td>'+
+        '<td>'+(username!=='admin'?'<button class="btn btn-danger btn-sm" onclick="deleteAkunGudang(\''+g.id+'\',\''+username+'\')">🗑️</button>':'<span style="color:var(--muted);font-size:11px">terlindungi</span>')+'</td>'+
+      '</tr>');
+      no++;
+    });
+  });
+  if(!rows.length) {
+    tbody.innerHTML='<tr><td colspan="6"><div class="empty-state"><div class="icon">👥</div>Belum ada akun</div></td></tr>';
+  } else {
+    tbody.innerHTML=rows.join('');
+  }
+}
+
+// ===== LAPORAN GLOBAL =====
+function renderLaporanGlobal() {
+  var filterGudang=document.getElementById('lap-gudang').value;
+  var dari=document.getElementById('lap-dari').value;
+  var sampai=document.getElementById('lap-sampai').value;
+
+  var totalM=0,totalK=0,totalKritis=0,totalHabis=0;
+  var gudangs = filterGudang ? GUDANG_LIST.filter(function(g){return g.id===filterGudang;}) : GUDANG_LIST;
+
+  gudangs.forEach(function(g){
+    var d=allData[g.id]||{master:[],masuk:[],keluar:[]};
+    totalM+=d.masuk.length;
+    totalK+=d.keluar.length;
+    d.master.forEach(function(b){
+      if(b.jumlah<=0) totalHabis++;
+      else if(b.jumlah<(b.aman||5)) totalKritis++;
+    });
+  });
+
+  document.getElementById('lap-global-stats').innerHTML=
+    '<div class="stat-card green"><div class="label">Total Masuk</div><div class="value">'+totalM+'</div></div>'+
+    '<div class="stat-card red"><div class="label">Total Keluar</div><div class="value">'+totalK+'</div></div>'+
+    '<div class="stat-card yellow"><div class="label">Stok Kritis</div><div class="value">'+totalKritis+'</div></div>'+
+    '<div class="stat-card red"><div class="label">Stok Habis</div><div class="value">'+totalHabis+'</div></div>';
+
+  var tbody=document.getElementById('lap-global-tbody');
+  tbody.innerHTML=gudangs.map(function(g){
+    var d=allData[g.id]||{master:[],masuk:[],keluar:[]};
+    var kritis=d.master.filter(function(b){return b.jumlah>0&&b.jumlah<(b.aman||5);}).length;
+    var habis=d.master.filter(function(b){return b.jumlah<=0;}).length;
+    return '<tr>'+
+      '<td><strong>'+g.icon+' '+g.nama+'</strong></td>'+
+      '<td>'+d.master.length+'</td>'+
+      '<td>'+d.masuk.length+'</td>'+
+      '<td>'+d.keluar.length+'</td>'+
+      '<td>'+(kritis>0?'<span class="badge badge-warn">'+kritis+'</span>':'<span style="color:var(--muted)">0</span>')+'</td>'+
+      '<td>'+(habis>0?'<span class="badge badge-red">'+habis+'</span>':'<span style="color:var(--muted)">0</span>')+'</td>'+
+    '</tr>';
+  }).join('');
+}
+
+function exportGlobalExcel() {
+  var rows=[];
+  GUDANG_LIST.forEach(function(g){
+    var d=allData[g.id]||{master:[],masuk:[],keluar:[]};
+    d.master.forEach(function(b){
+      rows.push({'Gudang':g.nama,'Nama Barang':b.nama,'Stok':b.jumlah,'Satuan':b.satuan||'','Min Aman':b.aman||5,'Status':b.jumlah<=0?'HABIS':b.jumlah<(b.aman||5)?'KRITIS':'AMAN'});
+    });
+  });
+  exportCSV(rows,'Laporan_Global_'+today()+'.csv');
+  showToast('✅ Export berhasil!');
+}
+
+function kirimLaporanGlobalWA() {
+  var msg='📊 *LAPORAN GLOBAL SIT-KI*\n📅 '+today()+'\n━━━━━━━━━━━━━━━━━━━━━━\n';
+  GUDANG_LIST.forEach(function(g){
+    var d=allData[g.id]||{master:[],masuk:[],keluar:[]};
+    var kritis=d.master.filter(function(b){return b.jumlah>0&&b.jumlah<(b.aman||5);}).length;
+    var habis=d.master.filter(function(b){return b.jumlah<=0;}).length;
+    msg+='\n'+g.icon+' *'+g.nama+'*\n';
+    msg+='  Item: '+d.master.length+' | Masuk: '+d.masuk.length+' | Keluar: '+d.keluar.length+'\n';
+    if(kritis>0) msg+='  ⚠️ Kritis: '+kritis+' item\n';
+    if(habis>0) msg+='  🚨 Habis: '+habis+' item\n';
+  });
+  msg+='━━━━━━━━━━━━━━━━━━━━━━\n*SIT-KI — PT Kasih Investama*';
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+
+// ===== LOG AKTIVITAS =====
+function loadLog() {
+  var gudang=document.getElementById('log-gudang').value;
+  if(!gudang||!_firebaseReady||!fireDB) return;
+  var content=document.getElementById('log-content');
+  content.innerHTML='<div style="text-align:center;padding:20px;color:var(--muted)">🔄 Memuat log...</div>';
+  fireDB.ref(gudang+'/log').orderByChild('timestamp').limitToLast(50).once('value').then(function(snap){
+    var val=snap.val();
+    if(!val){
+      content.innerHTML='<div class="empty-state"><div class="icon">📜</div>Belum ada log aktivitas</div>';
+      return;
+    }
+    var logs=Object.values(val).sort(function(a,b){return b.timestamp-a.timestamp;});
+    content.innerHTML='<div style="max-height:500px;overflow-y:auto">'+logs.map(function(log){
+      var icon=log.tipe==='BARANG_KELUAR'?'⬆️':log.tipe==='BARANG_MASUK'?'⬇️':'📝';
+      var bg=log.tipe==='BARANG_KELUAR'?'#2d0f0f':log.tipe==='BARANG_MASUK'?'#0d2818':'#1e1b4b';
+      return '<div class="log-item">'+
+        '<div class="log-icon" style="background:'+bg+'">'+icon+'</div>'+
+        '<div class="log-content">'+
+          '<div class="action">'+log.tipe+' — oleh <strong>'+log.user+'</strong></div>'+
+          '<div class="meta">'+log.waktu+'</div>'+
+        '</div>'+
+      '</div>';
+    }).join('')+'</div>';
+  }).catch(function(){
+    content.innerHTML='<div class="empty-state"><div class="icon">⚠️</div>Gagal memuat log</div>';
+  });
+}
+
+// ===== INIT =====
+initFirebase();
+document.addEventListener('keydown',function(e){ if(e.key==='Enter') doLogin(); });
+</script>
+</body>
+</html>
